@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bansal Garments | Men's, Kids' & Girls' Fashion</title>
+<meta name="claude:search" content="Website for Bansal Garments, a clothing shop in Main Bazaar, Farrukhnagar, Gurugram selling men's wear, kids' summer and winter wear, girls' wear, tops, jeans, shirts and jackets. Visitors browse a filterable photo collection and find owner contact numbers, WhatsApp, Instagram and the shop address. Black, gold and cream boutique look with the BG monogram logo.">
+<meta name="description" content="Bansal Garments - Men's wear, kids' wear (summer & winter), girls' wear, fashionable tops, jeans, shirts and jackets.">
+<link rel="icon" href="images/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --gold:#b8873b; --gold-light:#d9b26f; --dark:#141414; --cream:#f6f1eb; --cream-2:#efe7dd; --text:#2a2a2a; --muted:#6f6a64;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Poppins',sans-serif;color:var(--text);background:var(--cream);line-height:1.6;overflow-x:hidden}
+  h1,h2,h3{font-family:'Playfair Display',serif;font-weight:700}
+  a{text-decoration:none;color:inherit}
+  img{display:block;max-width:100%}
+  .container{width:min(1200px,92%);margin:auto}
+  .gold{color:var(--gold)}
+  .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.9rem;border-radius:50px;font-weight:500;letter-spacing:.5px;transition:.3s;cursor:pointer;border:2px solid var(--gold)}
+  .btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#fff;border-color:transparent;box-shadow:0 8px 25px rgba(184,135,59,.35)}
+  .btn-gold:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(184,135,59,.5)}
+  .btn-outline{color:#fff;border-color:#fff}
+  .btn-outline:hover{background:#fff;color:var(--dark)}
+
+  /* NAV */
+  nav{position:fixed;top:0;left:0;right:0;z-index:100;transition:.35s;padding:.8rem 0}
+  nav.scrolled{background:rgba(246,241,235,.95);backdrop-filter:blur(10px);box-shadow:0 4px 20px rgba(0,0,0,.08);padding:.4rem 0}
+  .nav-inner{display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:.7rem}
+  .brand img{width:58px;height:58px;border-radius:50%;object-fit:cover;object-position:center 48%;transform:scale(1);border:2px solid var(--gold);background:var(--cream)}
+  .brand span{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:700;color:#fff;letter-spacing:1px;transition:.3s}
+  nav.scrolled .brand span{color:var(--dark)}
+  .nav-links{display:flex;gap:2rem;list-style:none}
+  .nav-links a{color:#fff;font-weight:500;font-size:.95rem;position:relative;transition:.3s}
+  nav.scrolled .nav-links a{color:var(--dark)}
+  .nav-links a::after{content:'';position:absolute;left:0;bottom:-4px;width:0;height:2px;background:var(--gold);transition:.3s}
+  .nav-links a:hover::after{width:100%}
+  .menu-btn{display:none;background:none;border:none;cursor:pointer;flex-direction:column;gap:5px}
+  .menu-btn span{width:26px;height:2px;background:#fff;transition:.3s}
+  nav.scrolled .menu-btn span{background:var(--dark)}
+
+  /* HERO */
+  .hero{min-height:100vh;position:relative;display:flex;align-items:center;color:#fff;overflow:hidden}
+  .hero-bg{position:absolute;inset:0;background:url('images/1441986300917-64674bd600d8.jpg') center/cover;animation:zoom 20s ease-in-out infinite alternate}
+  @keyframes zoom{to{transform:scale(1.12)}}
+  .hero::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,rgba(10,10,10,.88) 20%,rgba(10,10,10,.45) 70%,rgba(184,135,59,.25));z-index:1}
+  .hero-content{position:relative;z-index:2;max-width:680px;animation:fadeUp 1.2s ease}
+  .hero-logo{width:150px;height:150px;border-radius:50%;object-fit:cover;object-position:center 48%;border:3px solid var(--gold);margin-bottom:1.5rem;box-shadow:0 0 0 8px rgba(184,135,59,.2);background:var(--cream)}
+  .tag{display:inline-block;padding:.35rem 1rem;border:1px solid var(--gold-light);border-radius:30px;color:var(--gold-light);font-size:.8rem;letter-spacing:3px;text-transform:uppercase;margin-bottom:1rem}
+  .hero h1{font-size:clamp(2.6rem,6vw,4.6rem);line-height:1.1;margin-bottom:1rem}
+  .hero p{font-size:1.1rem;color:#ddd;margin-bottom:2rem;font-weight:300}
+  .hero-btns{display:flex;gap:1rem;flex-wrap:wrap}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+  .scroll-down{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:2;width:26px;height:42px;border:2px solid #fff;border-radius:20px}
+  .scroll-down::after{content:'';position:absolute;top:8px;left:50%;width:4px;height:8px;background:var(--gold-light);border-radius:2px;transform:translateX(-50%);animation:sd 1.6s infinite}
+  @keyframes sd{to{top:22px;opacity:0}}
+
+  /* MARQUEE */
+  .marquee{background:var(--dark);color:var(--gold-light);padding:1rem 0;overflow:hidden;white-space:nowrap}
+  .marquee div{display:inline-block;animation:mq 25s linear infinite;font-family:'Playfair Display',serif;font-size:1.2rem;letter-spacing:2px}
+  .marquee span{margin:0 2rem}
+  @keyframes mq{to{transform:translateX(-50%)}}
+
+  /* SECTIONS */
+  section{padding:6rem 0}
+  .section-head{text-align:center;margin-bottom:3.5rem}
+  .section-head small{color:var(--gold);letter-spacing:4px;text-transform:uppercase;font-weight:600;font-size:.8rem}
+  .section-head h2{font-size:clamp(2rem,4vw,3rem);margin:.4rem 0}
+  .section-head p{color:var(--muted);max-width:560px;margin:auto}
+  .line{width:70px;height:3px;background:linear-gradient(90deg,var(--gold),var(--gold-light));margin:1rem auto 0;border-radius:3px}
+
+  /* CATEGORIES */
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4rem}
+  .cat{position:relative;height:420px;border-radius:18px;overflow:hidden;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .cat img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
+  .cat:hover img{transform:scale(1.1)}
+  .cat::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.85),transparent 60%)}
+  .cat-info{position:absolute;bottom:0;left:0;right:0;padding:1.6rem;color:#fff;z-index:2;transition:.4s}
+  .cat-info h3{font-size:1.6rem}
+  .cat-info p{font-size:.9rem;color:#ddd}
+  .cat-info .arrow{display:inline-block;margin-top:.6rem;color:var(--gold-light);font-weight:500;font-size:.9rem;opacity:0;transform:translateY(10px);transition:.4s}
+  .cat:hover .arrow{opacity:1;transform:none}
+
+  /* COLLECTION */
+  .collection{background:#fff}
+  .filters{display:flex;justify-content:center;flex-wrap:wrap;gap:.7rem;margin-bottom:2.5rem}
+  .filter{padding:.6rem 1.4rem;border-radius:30px;border:1.5px solid var(--cream-2);background:var(--cream);cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:500;transition:.3s;color:var(--text)}
+  .filter:hover{border-color:var(--gold)}
+  .filter.active{background:var(--dark);color:var(--gold-light);border-color:var(--dark)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1.6rem}
+  .item{border-radius:16px;overflow:hidden;background:var(--cream);transition:.4s;box-shadow:0 5px 18px rgba(0,0,0,.06)}
+  .item:hover{transform:translateY(-8px);box-shadow:0 18px 40px rgba(0,0,0,.14)}
+  .item.hide{display:none}
+  .item-img{position:relative;height:330px;overflow:hidden;cursor:zoom-in}
+  .item-img img{width:100%;height:100%;object-fit:cover;transition:transform .7s}
+  .item:hover .item-img img{transform:scale(1.08)}
+  .badge{position:absolute;top:14px;left:14px;background:var(--gold);color:#fff;font-size:.72rem;padding:.3rem .8rem;border-radius:20px;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+  .badge.winter{background:#3b6fa0}
+  .badge.summer{background:#e08a2b}
+  .item-body{padding:1.1rem 1.3rem 1.4rem}
+  .item-body h3{font-size:1.15rem;margin-bottom:.2rem}
+  .item-body p{font-size:.85rem;color:var(--muted)}
+  .item-body a{display:inline-block;margin-top:.7rem;font-size:.85rem;font-weight:600;color:var(--gold)}
+  .item-body a:hover{text-decoration:underline}
+
+  /* SEASON BANNER */
+  .seasons{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem}
+  .season{position:relative;height:380px;border-radius:20px;overflow:hidden;color:#fff;display:flex;align-items:flex-end;padding:2.2rem}
+  .season img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s}
+  .season:hover img{transform:scale(1.07)}
+  .season::before{content:'';position:absolute;inset:0;z-index:1}
+  .season.w::before{background:linear-gradient(to top,rgba(20,45,80,.9),transparent 70%)}
+  .season.s::before{background:linear-gradient(to top,rgba(140,70,10,.85),transparent 70%)}
+  .season div{position:relative;z-index:2}
+  .season h3{font-size:2rem}
+  .season small{letter-spacing:3px;text-transform:uppercase;font-size:.78rem}
+
+  /* WHY */
+  .why{background:var(--dark);color:#fff}
+  .why .section-head p{color:#aaa}
+  .features{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem}
+  .feature{text-align:center;padding:2.2rem 1.4rem;border:1px solid rgba(217,178,111,.25);border-radius:18px;transition:.4s}
+  .feature:hover{background:rgba(184,135,59,.1);transform:translateY(-6px);border-color:var(--gold)}
+  .feature .ic{font-size:2.4rem;margin-bottom:1rem}
+  .feature h3{color:var(--gold-light);font-size:1.2rem;margin-bottom:.5rem}
+  .feature p{color:#bbb;font-size:.9rem}
+
+  /* CONTACT */
+  .owners{display:grid;grid-template-columns:repeat(2,1fr);gap:1.8rem;margin-bottom:2rem}
+  .owner{background:#fff;border-radius:20px;padding:2.2rem;display:flex;gap:1.4rem;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.07);border-top:4px solid var(--gold);transition:.4s}
+  .owner:hover{transform:translateY(-5px)}
+  .avatar{flex-shrink:0;width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--dark),#3a3a3a);color:var(--gold-light);display:grid;place-items:center;font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700}
+  .owner h3{font-size:1.35rem}
+  .owner .role{color:var(--gold);font-size:.82rem;letter-spacing:2px;text-transform:uppercase;font-weight:600}
+  .owner .phone{font-size:1.1rem;font-weight:600;margin:.3rem 0 .8rem}
+  .owner-btns{display:flex;gap:.6rem;flex-wrap:wrap}
+  .mini{padding:.5rem 1.1rem;border-radius:30px;font-size:.82rem;font-weight:500;display:inline-flex;align-items:center;gap:.4rem;transition:.3s}
+  .mini.call{background:var(--dark);color:#fff}
+  .mini.wa{background:#25d366;color:#fff}
+  .mini:hover{transform:translateY(-2px);opacity:.9}
+  .info-row{display:grid;grid-template-columns:1fr 1fr;gap:1.8rem}
+  .info{background:#fff;border-radius:20px;padding:2.2rem;box-shadow:0 10px 30px rgba(0,0,0,.07)}
+  .info h3{display:flex;align-items:center;gap:.6rem;font-size:1.3rem;margin-bottom:.8rem}
+  .info p{color:var(--muted)}
+  .insta{background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045);color:#fff}
+  .insta p{color:#fff;opacity:.9;margin-bottom:1.2rem}
+  .insta .btn{background:#fff;color:#c13584;border-color:#fff}
+  .insta .btn:hover{transform:translateY(-3px)}
+
+  /* FOOTER */
+  footer{background:var(--dark);color:#aaa;padding:3rem 0 1.5rem;text-align:center}
+  footer img{width:90px;height:90px;border-radius:50%;object-fit:cover;object-position:center 48%;margin:0 auto 1rem;border:2px solid var(--gold);background:var(--cream)}
+  footer h3{color:#fff;letter-spacing:3px;font-size:1.4rem}
+  footer .fl{display:flex;justify-content:center;gap:1.6rem;margin:1.2rem 0;flex-wrap:wrap}
+  footer .fl a:hover{color:var(--gold-light)}
+  footer .copy{border-top:1px solid #2a2a2a;padding-top:1.2rem;margin-top:1.5rem;font-size:.82rem}
+
+  /* FLOATING */
+  .float-wa{position:fixed;bottom:24px;right:24px;width:60px;height:60px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 25px rgba(37,211,102,.5);z-index:99;animation:pulse 2s infinite}
+  .float-wa svg{width:32px;fill:#fff}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(37,211,102,.6)}70%{box-shadow:0 0 0 18px rgba(37,211,102,0)}100%{box-shadow:0 0 0 0 rgba(37,211,102,0)}}
+
+  /* LIGHTBOX */
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:200;padding:2rem}
+  .lightbox.open{display:flex}
+  .lightbox img{max-height:88vh;border-radius:12px;animation:fadeUp .4s}
+  .lightbox .x{position:absolute;top:20px;right:30px;color:#fff;font-size:2.5rem;cursor:pointer}
+
+  /* REVEAL */
+  .reveal{opacity:0;transform:translateY(50px);transition:1s ease}
+  .reveal.show{opacity:1;transform:none}
+
+  @media(max-width:960px){
+    .cats,.features{grid-template-columns:repeat(2,1fr)}
+    .owners,.info-row,.seasons{grid-template-columns:1fr}
+  }
+  @media(max-width:760px){
+    .nav-links{position:fixed;top:0;right:-100%;height:100vh;width:72%;background:var(--dark);flex-direction:column;justify-content:center;align-items:center;transition:.4s}
+    .nav-links.open{right:0}
+    .nav-links a,nav.scrolled .nav-links a{color:#fff;font-size:1.2rem}
+    .menu-btn{display:flex;z-index:101}
+    .menu-btn.open span{background:#fff}
+    .brand span{font-size:1.1rem}
+    .cat{height:300px}
+    .owner{flex-direction:column;text-align:center}
+    .owner-btns{justify-content:center}
+    section{padding:4.5rem 0}
+  }
+  @media(max-width:480px){.cats,.features{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="container nav-inner">
+    <a href="#home" class="brand"><img src="images/logo.png" alt="Bansal Garments logo"><span>BANSAL GARMENTS</span></a>
+    <ul class="nav-links" id="links">
+      <li><a href="#home">Home</a></li>
+      <li><a href="#categories">Categories</a></li>
+      <li><a href="#collection">Collection</a></li>
+      <li><a href="#why">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero" id="home">
+  <div class="hero-bg"></div>
+  <div class="container">
+    <div class="hero-content">
+      <img class="hero-logo" src="images/logo.png" alt="Bansal Garments">
+      <span class="tag">Fashion for the Whole Family</span>
+      <h1>Dress in <span class="gold">Style</span>,<br>Live in Comfort</h1>
+      <p>Men's wear, kids' wear for every season, girls' wear and the latest fashionable tops. Jeans, shirts, jackets and more, all under one roof at Bansal Garments.</p>
+      <div class="hero-btns">
+        <a href="#collection" class="btn btn-gold">Explore Collection →</a>
+        <a href="#contact" class="btn btn-outline">Visit Us</a>
+      </div>
+    </div>
+  </div>
+  <a href="#categories" class="scroll-down" aria-label="Scroll down"></a>
+</header>
+
+<div class="marquee"><div>
+  <span>✦ Men's Wear</span><span>✦ Kids' Summer Wear</span><span>✦ Kids' Winter Wear</span><span>✦ Girls' Wear</span><span>✦ Fashionable Tops</span><span>✦ Jeans & Shirts</span><span>✦ Jackets</span>
+  <span>✦ Men's Wear</span><span>✦ Kids' Summer Wear</span><span>✦ Kids' Winter Wear</span><span>✦ Girls' Wear</span><span>✦ Fashionable Tops</span><span>✦ Jeans & Shirts</span><span>✦ Jackets</span>
+</div></div>
+
+<!-- CATEGORIES -->
+<section id="categories">
+  <div class="container">
+    <div class="section-head reveal">
+      <small>Shop by Category</small>
+      <h2>Something for Everyone</h2>
+      <p>From smart shirts to cosy kids' winter wear, we have something for every member of the family.</p>
+      <div class="line"></div>
+    </div>
+    <div class="cats">
+      <div class="cat reveal" data-go="men"><img src="images/1617137968427-85924c800a22.jpg" alt="Men's wear"><div class="cat-info"><h3>Men's Wear</h3><p>Shirts, jeans & t-shirts</p><span class="arrow">View collection →</span></div></div>
+      <div class="cat reveal" data-go="kids-winter"><img src="images/1476234251651-f353703a034d.jpg" alt="Kids' wear"><div class="cat-info"><h3>Kids' Wear</h3><p>Summer & winter collection</p><span class="arrow">View collection →</span></div></div>
+      <div class="cat reveal" data-go="girls"><img src="images/1621184455862-c163dfb30e0f.jpg" alt="Girls' wear"><div class="cat-info"><h3>Girls' Wear</h3><p>Jeans, tops & trendy styles</p><span class="arrow">View collection →</span></div></div>
+      <div class="cat reveal" data-go="jackets"><img src="images/1551028719-00167b16eac5.jpg" alt="Jackets"><div class="cat-info"><h3>Jackets</h3><p>Leather, denim & bomber</p><span class="arrow">View collection →</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SEASONS -->
+<section style="padding-top:0">
+  <div class="container seasons">
+    <a href="#collection" class="season w reveal" data-go="kids-winter"><img src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter wear"><div><small>New Arrivals</small><h3>Kids' Winter Wear</h3><p>Warm sweaters, cardigans and jackets</p></div></a>
+    <a href="#collection" class="season s reveal" data-go="kids-summer"><img src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer wear"><div><small>Cool & Comfy</small><h3>Kids' Summer Wear</h3><p>Light cotton t-shirts, frocks & shorts</p></div></a>
+  </div>
+</section>
+
+<!-- COLLECTION -->
+<section class="collection" id="collection">
+  <div class="container">
+    <div class="section-head reveal">
+      <small>Our Collection</small>
+      <h2>Trending at Bansal Garments</h2>
+      <p>Tap a category to filter. Click any picture to see it bigger.</p>
+      <div class="line"></div>
+    </div>
+    <div class="filters">
+      <button class="filter active" data-f="all">All</button>
+      <button class="filter" data-f="men">Men's Jeans & Shirts</button>
+      <button class="filter" data-f="girls">Girls' Jeans & Tops</button>
+      <button class="filter" data-f="kids-summer">Kids' Summer</button>
+      <button class="filter" data-f="kids-winter">Kids' Winter</button>
+      <button class="filter" data-f="jackets">Jackets</button>
+    </div>
+    <div class="grid" id="grid">
+      <!-- MEN -->
+      <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1602810318383-e386cc2a3ccf.jpg" alt="Men's formal shirts"></div><div class="item-body"><h3>Formal Shirts</h3><p>Cotton & linen shirts in many colours</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1596755094514-f87e34085b2c.jpg" alt="Men's casual shirt"></div><div class="item-body"><h3>Casual Shirts</h3><p>Checks, solids & printed shirts</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1604176354204-9268737828e4.jpg" alt="Men's jeans"></div><div class="item-body"><h3>Men's Denim Jeans</h3><p>Slim, regular & stretch fits</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1516826957135-700dedea698c.jpg" alt="Men's jeans and sweatshirt"></div><div class="item-body"><h3>Jeans & Sweatshirt</h3><p>Everyday casual look</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1622519407650-3df9883f76a5.jpg" alt="Men's t-shirt"></div><div class="item-body"><h3>Premium T-Shirts</h3><p>Soft cotton round-neck tees</p><a href="#contact">Enquire →</a></div></div>
+
+      <!-- GIRLS -->
+      <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1503342217505-b0a15ec3261c.jpg" alt="Girls jeans and top"></div><div class="item-body"><h3>Jeans with Graphic Top</h3><p>Trendy casual combo</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1475178626620-a4d074967452.jpg" alt="Girls jeans"></div><div class="item-body"><h3>Girls' Skinny Jeans</h3><p>High-waist & stretchable</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1609505848912-b7c3b8b4beda.jpg" alt="Fashionable ruffle top"></div><div class="item-body"><h3>Fashionable Tops</h3><p>Ruffle, off-shoulder & crop tops</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1578587018452-892bacefd3f2.jpg" alt="Girls top and jeans"></div><div class="item-body"><h3>Jeans & Top Sets</h3><p>Bright colours for every day</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1529139574466-a303027c1d8b.jpg" alt="Girls tops collection"></div><div class="item-body"><h3>Latest Tops Collection</h3><p>New designs every season</p><a href="#contact">Enquire →</a></div></div>
+
+      <!-- KIDS SUMMER -->
+      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer t-shirt"></div><div class="item-body"><h3>Boys' Summer T-Shirts</h3><p>Breathable cotton, bright colours</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1518831959646-742c3a14ebf7.jpg" alt="Girls summer top"></div><div class="item-body"><h3>Girls' Summer Tops</h3><p>Cute prints & polka dots</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1622290291468-a28f7a7dc6a8.jpg" alt="Baby summer wear"></div><div class="item-body"><h3>Baby Summer Wear</h3><p>Soft & gentle on skin</p><a href="#contact">Enquire →</a></div></div>
+
+      <!-- KIDS WINTER -->
+      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter cardigan"></div><div class="item-body"><h3>Kids' Cardigans</h3><p>Warm knitted winter wear</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1476234251651-f353703a034d.jpg" alt="Kids winter sweaters"></div><div class="item-body"><h3>Sweaters & Hoodies</h3><p>Cosy styles for chilly days</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519457431-44ccd64a579b.jpg" alt="Kids denim jacket"></div><div class="item-body"><h3>Kids' Denim Jackets</h3><p>Stylish & warm layering</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1514090458221-65bb69cf63e6.jpg" alt="Kids winter shirts"></div><div class="item-body"><h3>Warm Shirts & Jackets</h3><p>Full-sleeve winter sets</p><a href="#contact">Enquire →</a></div></div>
+
+      <!-- JACKETS -->
+      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1551028719-00167b16eac5.jpg" alt="Leather jacket"></div><div class="item-body"><h3>Leather Jackets</h3><p>Classic biker style</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1611312449408-fcece27cdbb7.jpg" alt="Denim jacket"></div><div class="item-body"><h3>Denim Jackets</h3><p>Timeless blue denim</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1591047139829-d91aecb6caea.jpg" alt="Bomber jacket"></div><div class="item-body"><h3>Bomber Jackets</h3><p>Light & trendy</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1544022613-e87ca75a784a.jpg" alt="Women's jacket"></div><div class="item-body"><h3>Women's Jackets</h3><p>Utility & winter jackets</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1520975954732-35dd22299614.jpg" alt="Men's leather jacket"></div><div class="item-body"><h3>Men's Winter Jackets</h3><p>Stay warm in style</p><a href="#contact">Enquire →</a></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section class="why" id="why">
+  <div class="container">
+    <div class="section-head reveal">
+      <small>Why Choose Us</small>
+      <h2>The Bansal Garments Promise</h2>
+      <p>Good quality clothes at fair prices, for the whole family.</p>
+      <div class="line"></div>
+    </div>
+    <div class="features">
+      <div class="feature reveal"><div class="ic">👔</div><h3>Premium Quality</h3><p>Durable fabrics with neat stitching.</p></div>
+      <div class="feature reveal"><div class="ic">💰</div><h3>Best Prices</h3><p>Fair prices for every budget.</p></div>
+      <div class="feature reveal"><div class="ic">✨</div><h3>Latest Trends</h3><p>New stock every season.</p></div>
+      <div class="feature reveal"><div class="ic">🤝</div><h3>Family Shop</h3><p>Friendly service from people who know their customers.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="container">
+    <div class="section-head reveal">
+      <small>Get in Touch</small>
+      <h2>Contact Us</h2>
+      <p>Call or WhatsApp us for prices and new stock, or come and visit the shop.</p>
+      <div class="line"></div>
+    </div>
+    <div class="owners">
+      <div class="owner reveal">
+        <div class="avatar">VB</div>
+        <div>
+          <span class="role">Owner</span>
+          <h3>Vinod Kumar Bansal</h3>
+          <div class="phone">📞 +91 94162 15060</div>
+          <div class="owner-btns">
+            <a class="mini call" href="tel:+919416215060">📞 Call</a>
+            <a class="mini wa" href="https://wa.me/919416215060" target="_blank" rel="noopener">💬 WhatsApp</a>
+          </div>
+        </div>
+      </div>
+      <div class="owner reveal">
+        <div class="avatar">HB</div>
+        <div>
+          <span class="role">Owner</span>
+          <h3>Harsh Bansal</h3>
+          <div class="phone">📞 +91 93540 33746</div>
+          <div class="owner-btns">
+            <a class="mini call" href="tel:+919354033746">📞 Call</a>
+            <a class="mini wa" href="https://wa.me/919354033746" target="_blank" rel="noopener">💬 WhatsApp</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="info-row">
+      <div class="info reveal">
+        <h3>📍 Shop Address</h3>
+        <p><strong>Bansal Garments</strong><br>
+        Main Bazaar, Farrukhnagar<br>Gurugram, Haryana – 122506</p>
+        <a class="mini call" style="margin-top:.8rem" href="https://www.google.com/maps/search/?api=1&query=Bansal+Garments+Main+Bazaar+Farrukhnagar+Gurugram+122506" target="_blank" rel="noopener">🗺️ Get Directions</a>
+        <p style="margin-top:.8rem">🕘 Open daily: 9:00 AM – 8:00 PM</p>
+      </div>
+      <div class="info insta reveal">
+        <h3>📸 Follow us on Instagram</h3>
+        <p>See our newest arrivals, offers and styles on Instagram.<br><strong>@bg_bansal_garments_</strong></p>
+        <a class="btn" href="https://www.instagram.com/bg_bansal_garments_?evlk=amhnMWQ0MDVlODI0" target="_blank" rel="noopener">Follow on Instagram →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <img src="images/logo.png" alt="Bansal Garments">
+    <h3>BANSAL GARMENTS</h3>
+    <p>Men's Wear • Kids' Wear • Girls' Wear • Fashionable Tops</p>
+    <p>📍 Main Bazaar, Farrukhnagar, Gurugram, Haryana – 122506</p>
+    <div class="fl">
+      <a href="#home">Home</a><a href="#collection">Collection</a><a href="#contact">Contact</a>
+      <a href="https://www.instagram.com/bg_bansal_garments_?evlk=amhnMWQ0MDVlODI0" target="_blank" rel="noopener">Instagram</a>
+    </div>
+    <p>📞 Vinod Kumar Bansal: <a href="tel:+919416215060">94162 15060</a> &nbsp;|&nbsp; Harsh Bansal: <a href="tel:+919354033746">93540 33746</a></p>
+    <div class="copy">© <span id="yr"></span> Bansal Garments. All rights reserved.</div>
+  </div>
+</footer>
+
+<a class="float-wa" href="https://wa.me/919416215060" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+  <svg viewBox="0 0 32 32"><path d="M16 3C9 3 3.3 8.7 3.3 15.7c0 2.2.6 4.4 1.7 6.3L3 29l7.2-1.9c1.8 1 3.9 1.5 5.9 1.5 7 0 12.7-5.7 12.7-12.7S23 3 16 3zm0 23.2c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.3 1.1 1.1-4.2-.3-.4c-1.1-1.7-1.6-3.6-1.6-5.6C5.1 9.9 10 5.1 16 5.1S26.9 10 26.9 16 22 26.2 16 26.2zm6-8.1c-.3-.2-1.9-1-2.2-1.1-.3-.1-.5-.2-.7.2-.2.3-.8 1.1-1 1.3-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.9 5.2 2.9 1.1 3.5.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>
+</a>
+
+<div class="lightbox" id="lb"><span class="x">&times;</span><img src="" alt="Preview"></div>
+
+<script>
+  // sticky nav
+  const nav=document.getElementById('nav');
+  addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>60));
+  // mobile menu
+  const mb=document.getElementById('menuBtn'),links=document.getElementById('links');
+  mb.onclick=()=>{links.classList.toggle('open');mb.classList.toggle('open')};
+  links.querySelectorAll('a').forEach(a=>a.onclick=()=>{links.classList.remove('open');mb.classList.remove('open')});
+  // filters
+  const btns=document.querySelectorAll('.filter'),items=document.querySelectorAll('.item');
+  function applyFilter(f){
+    btns.forEach(b=>b.classList.toggle('active',b.dataset.f===f));
+    items.forEach(i=>i.classList.toggle('hide',f!=='all'&&i.dataset.c!==f));
+  }
+  btns.forEach(b=>b.onclick=()=>applyFilter(b.dataset.f));
+  document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',e=>{
+    e.preventDefault();applyFilter(el.dataset.go);
+    document.getElementById('collection').scrollIntoView({behavior:'smooth'});
+  }));
+  // lightbox
+  const lb=document.getElementById('lb'),lbImg=lb.querySelector('img');
+  document.querySelectorAll('.item-img img').forEach(img=>img.onclick=()=>{
+    lbImg.src=img.src;lb.classList.add('open');
+  });
+  lb.onclick=e=>{if(e.target!==lbImg)lb.classList.remove('open')};
+  // reveal on scroll
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('show');io.unobserve(e.target)}}),{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  document.getElementById('yr').textContent=new Date().getFullYear();
+</script>
+</body>
+</html>
