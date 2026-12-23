@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin – Bansal Garments</title>
+<link rel="icon" href="images/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--gold:#8a6120;--gold-light:#d9b26f;--dark:#141414;--cream:#f6f1eb;--line:#ddd2c4;--text:#2a2a2a;--muted:#665f57;--red:#a92c22;--green:#2d7043;--amber:#8d5204}
+  *{margin:0;padding:0;box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{font-family:'Poppins',sans-serif;color:var(--text);background:var(--cream);line-height:1.5;padding-bottom:5rem}
+  h1,h2{font-family:'Playfair Display',serif;line-height:1.2}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--gold-light);outline-offset:1px}
+  .wrap{width:min(960px,92%);margin:auto}
+  .btn{min-height:44px;padding:.5rem 1.2rem;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:500}
+  .btn.main{background:var(--dark);border-color:var(--dark);color:var(--gold-light)}
+  .btn.danger{color:var(--red);border-color:#dfb3ae}
+  .btn:disabled{opacity:.5;cursor:default}
+  .link{background:none;border:0;color:var(--gold);font-weight:500;text-decoration:underline;min-height:44px}
+  input,select,textarea{width:100%;min-height:44px;padding:.5rem .7rem;border:1px solid #b9ab98;border-radius:8px;background:#fff;font-size:16px}
+  textarea{min-height:76px;resize:vertical}
+  label{display:block;font-size:.85rem;font-weight:500}
+  label input,label select,label textarea{margin-top:.2rem;font-weight:400}
+  .hint{font-size:.8rem;color:var(--muted);font-weight:400}
+  .err{color:var(--red);font-weight:500;margin:.8rem 0;white-space:pre-line}
+
+  /* login */
+  .login{width:min(400px,92%);margin:9vh auto 0;background:#fff;border-radius:16px;padding:2rem;box-shadow:0 10px 30px rgba(0,0,0,.07)}
+  .login img{width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:center 48%;margin-bottom:1rem}
+  .login h1{font-size:1.6rem;margin-bottom:1rem}
+  .login label{margin-bottom:.9rem}
+  .login .btn{width:100%}
+
+  /* top */
+  header{background:var(--dark);color:#fff;position:sticky;top:0;z-index:5}
+  header .wrap{display:flex;align-items:center;gap:.4rem;padding:.5rem 0}
+  header h1{font-size:1.15rem;margin-right:auto}
+  header button,header a{color:#fff;background:none;border:0;text-decoration:none;padding:.5rem;font-size:.88rem;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+  .tools{display:grid;grid-template-columns:1fr auto auto;gap:.6rem;margin:1.2rem 0 .6rem}
+  .tools select{width:auto}
+  .sum{color:var(--muted);font-size:.88rem;margin-bottom:.8rem}
+
+  /* list */
+  .p{background:#fff;border-radius:14px;padding:1rem;margin-bottom:.8rem}
+  .p-top{display:flex;gap:.9rem;align-items:flex-start}
+  .p-top img,.noimg{width:64px;height:76px;border-radius:8px;object-fit:cover;background:var(--cream);flex:none}
+  .p-top div{flex:1;min-width:0}
+  .p h2{font:600 1.02rem 'Poppins',sans-serif;overflow-wrap:anywhere}
+  .p.off h2::after{content:'Hidden';font-size:.72rem;font-weight:500;margin-left:.5rem;padding:.1rem .5rem;border-radius:6px;background:#e9e2d8;color:var(--muted)}
+  .p-btns{display:flex;gap:.5rem;margin-top:.6rem}
+  .v{display:grid;grid-template-columns:minmax(70px,1fr) 96px 78px auto;gap:.5rem;align-items:end;border-top:1px solid #eee6db;padding-top:.6rem;margin-top:.7rem}
+  .v strong{font-weight:600;overflow-wrap:anywhere;align-self:center;font-size:.95rem}
+  .v small{display:block;font-weight:500;font-size:.75rem}
+  .s-in{color:var(--green)}.s-low{color:var(--amber)}.s-out{color:var(--red)}
+  .v label{font-size:.72rem;color:var(--muted)}
+  .v .btn{padding:.5rem .8rem;min-width:74px}
+
+  /* form */
+  .form{background:#fff;border-radius:16px;padding:1.3rem;margin-top:1.2rem}
+  .form h2{font-size:1.5rem;margin-bottom:1rem}
+  .form h3{font-size:1rem;margin:1.6rem 0 .5rem}
+  .g{display:grid;grid-template-columns:repeat(2,1fr);gap:.9rem}
+  .full{grid-column:1/-1}
+  .photos{display:flex;flex-wrap:wrap;gap:.7rem;margin:.6rem 0}
+  .photos div{width:96px;text-align:center}
+  .photos img{width:96px;height:116px;object-fit:cover;border-radius:8px;display:block}
+  .photos .link{font-size:.8rem;min-height:36px}
+  .size{border:1px solid var(--line);border-radius:12px;padding:.9rem;margin-bottom:.8rem}
+  .size .g{grid-template-columns:repeat(4,1fr);gap:.7rem}
+  .check{display:flex;align-items:center;gap:.6rem;margin-top:1.3rem;min-height:44px}
+  .check input{width:22px;min-height:22px;margin:0;accent-color:var(--dark)}
+  .bar{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.2rem}
+  .bar .danger{margin-left:auto}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;border-radius:12px;padding:.5rem 1.1rem;display:flex;align-items:center;gap:.8rem;width:max-content;max-width:92%;z-index:9;min-height:48px}
+  #toast button{background:none;border:0;color:var(--gold-light);font-weight:600;min-height:44px;padding:0 .4rem}
+  @media(max-width:640px){
+    .tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.tools select{width:100%}
+    .v{grid-template-columns:1fr 1fr auto}.v strong{grid-column:1/-1}
+    .size .g{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<main id="login" class="login" hidden>
+  <img src="images/logo.png" alt="">
+  <h1 id="loginTitle">Admin login</h1>
+  <form id="loginForm">
+    <label id="emailRow">Email<input id="email" type="email" autocomplete="username" required></label>
+    <label id="passRow"><span id="passLabel">Password</span><input id="pass" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="loginErr" role="alert" hidden></p>
+    <button class="btn main" id="loginBtn">Log in</button>
+  </form>
+  <button class="link" id="forgot">Forgot password?</button>
+</main>
+
+<div id="app" hidden>
+  <header><div class="wrap">
+    <h1>Bansal Garments</h1>
+    <a href="./" target="_blank">Website</a>
+    <button id="backup">Backup</button>
+    <button id="logout">Log out</button>
+  </div></header>
+
+  <main class="wrap" id="list">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search items" aria-label="Search items">
+      <select id="show" aria-label="Show">
+        <option value="">All items</option><option value="low">Low or out of stock</option>
+        <option value="none">No sizes added yet</option><option value="off">Hidden</option>
+      </select>
+      <button class="btn main" id="add">+ Add item</button>
+    </div>
+    <p class="sum" id="sum" role="status"></p>
+    <div id="rows"></div>
+  </main>
+
+  <main class="wrap" id="edit" hidden>
+    <form class="form" id="form" novalidate>
+      <h2 id="formTitle"></h2>
+      <div class="g">
+        <label class="full">Name<input name="name" maxlength="120"></label>
+        <label class="full">Description<textarea name="description" maxlength="600"></textarea></label>
+        <label>Category<select name="category_id"></select></label>
+        <label>Season<select name="season"><option value="">All year</option><option>Summer</option><option>Winter</option></select></label>
+        <label class="full" id="newCatRow" hidden>New category name<input name="new_category" maxlength="40"></label>
+        <label>Fabric<input name="fabric" placeholder="Cotton"></label>
+        <label>Fit<input name="fit" list="fits" placeholder="Regular"></label>
+        <label>Brand <span class="hint">(optional)</span><input name="brand"></label>
+      </div>
+      <datalist id="fits"><option>Slim</option><option>Regular</option><option>Baggy</option></datalist>
+
+      <h3>Photos</h3>
+      <p class="hint">Customers see the first photo.</p>
+      <div class="photos" id="photos"></div>
+      <label>Add photos<input type="file" id="file" accept="image/*" multiple></label>
+
+      <h3>Sizes, prices and stock</h3>
+      <p class="hint">Add one box for each size and colour. Customers never see cost price, exact quantity or item code.</p>
+      <div id="sizes" style="margin-top:.6rem"></div>
+      <button type="button" class="btn" id="addSize">+ Add a size</button>
+
+      <label class="check"><input type="checkbox" name="is_active"> Show this item on the website</label>
+      <p class="err" id="formErr" role="alert" hidden></p>
+      <div class="bar">
+        <button class="btn main" id="save">Save item</button>
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="button" class="btn danger" id="del">Delete item</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script>
+const $=id=>document.getElementById(id), cfg=window.BG_CONFIG||{};
+function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
+const label=(text,input)=>el('label',{},text,input);
+let db,cats=[],items=[],editing=null,photos=[],mode='login',dirty=false;
+
+/* ---------- small helpers ---------- */
+let toastTimer;
+function toast(msg,undo){
+  const t=$('toast');t.replaceChildren(msg);
+  if(undo)t.append(el('button',{textContent:'Undo',onclick(){t.hidden=true;undo()}}));
+  t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,undo?8000:4000);
+}
+function plain(e){
+  const m=e?.message||String(e);
+  if(/quantity_check/.test(m))return 'Quantity cannot go below 0.';
+  if(/one_per_size/.test(m))return 'The same size and colour is listed twice.';
+  if(/sku_key/.test(m))return 'That item code is already used by another item.';
+  if(/categories_(name|slug)_key/.test(m))return 'That category already exists.';
+  if(/Invalid login/i.test(m))return 'Wrong email or password.';
+  if(/fetch|network/i.test(m))return 'Could not reach the database. Check your internet and try again.';
+  return m;
+}
+async function run(q){const {data,error}=await q;if(error)throw error;return data}
+function showErr(id,msg){$(id).textContent=msg||'';$(id).hidden=!msg}
+async function busy(btn,fn){btn.disabled=true;try{return await fn()}finally{btn.disabled=false}}
+
+/* ---------- login ---------- */
+function showLogin(m='login',msg=''){
+  mode=m;$('app').hidden=true;$('login').hidden=false;
+  $('emailRow').hidden=m==='new';$('email').required=m!=='new';
+  $('passRow').hidden=m==='forgot';$('pass').required=m!=='forgot';
+  $('pass').value='';$('pass').autocomplete=m==='new'?'new-password':'current-password';
+  $('pass').minLength=m==='new'?8:0;
+  $('passLabel').textContent=m==='new'?'New password (at least 8 characters)':'Password';
+  $('loginTitle').textContent={login:'Admin login',forgot:'Reset password',new:'Choose a new password'}[m];
+  $('loginBtn').textContent={login:'Log in',forgot:'Email me a reset link',new:'Save password'}[m];
+  $('forgot').textContent=m==='login'?'Forgot password?':'Back to login';
+  showErr('loginErr',msg);
+}
+$('forgot').onclick=async()=>{if(mode==='new')await db.auth.signOut();showLogin(mode==='login'?'forgot':'login')};
+$('loginForm').onsubmit=e=>{
+  e.preventDefault();showErr('loginErr');
+  busy($('loginBtn'),async()=>{
+    try{
+      if(mode==='forgot'){
+        await run(db.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:location.origin+location.pathname}));
+        showLogin('login');toast('If that email is the admin, a reset link is on its way.');return;
+      }
+      if(mode==='new'){await run(db.auth.updateUser({password:$('pass').value}));toast('Password changed.')}
+      else await run(db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));
+      await enter();
+    }catch(x){showErr('loginErr',plain(x))}
+  });
+};
+async function enter(){
+  if(!await run(db.rpc('is_admin'))){
+    await db.auth.signOut();
+    return showLogin('login','This login is not set as admin yet. Run 2-make-admin.sql in Supabase with this email.');
+  }
+  $('login').hidden=true;$('app').hidden=false;$('pass').value='';
+  closeForm();await load();
+}
+$('logout').onclick=async()=>{if(dirty&&!confirm('Leave without saving your changes?'))return;dirty=false;await db.auth.signOut();items=[];$('rows').replaceChildren();showLogin()};
+
+/* ---------- list ---------- */
+async function load(){
+  $('sum').textContent='Loading…';
+  try{
+    [cats,items]=await Promise.all([
+      run(db.from('categories').select('*').order('sort_order').order('id')),
+      run(db.from('products').select('*,product_variants(*,variant_costs(cost_price))').order('created_at',{ascending:false}))
+    ]);
+    items.forEach(p=>p.product_variants.sort((a,b)=>a.sort_order-b.sort_order));
+    draw();
+  }catch(x){$('sum').textContent=plain(x)}
+}
+const isLow=v=>v.quantity<=v.low_stock_limit;
+const vname=v=>[v.size,v.color].filter(Boolean).join(' ');
+function draw(){
+  const q=$('q').value.trim().toLowerCase(),f=$('show').value;
+  const list=items.filter(p=>{
+    const c=cats.find(c=>c.id===p.category_id)?.name||'';
+    const text=[p.name,p.description,p.brand,p.fabric,p.season,c,...p.product_variants.map(v=>v.sku)].join(' ').toLowerCase();
+    return text.includes(q)&&(!f||(f==='low'&&p.product_variants.some(isLow))||(f==='none'&&!p.product_variants.length)||(f==='off'&&!p.is_active));
+  });
+  const low=items.flatMap(p=>p.product_variants).filter(isLow).length;
+  $('sum').textContent=`${list.length} of ${items.length} items`+(low?` · ${low} size${low>1?'s':''} low or out of stock`:'');
+  $('rows').replaceChildren(...list.map(row));
+  if(!list.length)$('rows').append(el('p',{textContent:items.length?'No items match.':'No items yet. Tap Add item to start.'}));
+}
+$('q').oninput=draw;$('show').onchange=draw;
+function row(p){
+  const c=cats.find(c=>c.id===p.category_id)?.name;
+  const hide=el('button',{className:'btn',textContent:p.is_active?'Hide':'Show',onclick:()=>busy(hide,async()=>{
+    try{await run(db.from('products').update({is_active:!p.is_active}).eq('id',p.id).select().single());
+      p.is_active=!p.is_active;draw();toast(p.is_active?`${p.name} is on the website.`:`${p.name} is hidden from the website.`)}catch(x){toast(plain(x))}
+  })});
+  const box=el('article',{className:'p'+(p.is_active?'':' off')},
+    el('div',{className:'p-top'},
+      p.image_urls[0]?el('img',{src:p.image_urls[0],alt:'',loading:'lazy'}):el('span',{className:'noimg'}),
+      el('div',{},el('h2',{textContent:p.name}),
+        el('p',{className:'hint',textContent:[c,p.season,p.fabric,p.fit].filter(Boolean).join(' · ')}),
+        el('div',{className:'p-btns'},el('button',{className:'btn',textContent:'Edit',onclick:()=>openForm(p)}),hide))));
+  if(!p.product_variants.length)box.append(el('p',{className:'hint',style:'margin-top:.7rem',textContent:'No sizes or prices yet. Tap Edit to add them.'}));
+  p.product_variants.forEach(v=>box.append(sizeRow(p,v)));
+  return box;
+}
+function sizeRow(p,v){
+  const price=el('input',{type:'number',min:0,step:'any',inputMode:'decimal',value:+v.price}),
+        qty=el('input',{type:'number',min:0,step:1,inputMode:'numeric',value:v.quantity});
+  const state=v.quantity===0?['s-out','Out of stock']:isLow(v)?['s-low','Low stock']:['s-in','In stock'];
+  const btn=el('button',{className:'btn'});
+  const changed=()=>+price.value!==+v.price||price.value===''||qty.value!==String(v.quantity);
+  const sync=()=>{btn.textContent=changed()?'Save':'Sold';btn.classList.toggle('main',changed());btn.disabled=!changed()&&v.quantity===0;
+    btn.setAttribute('aria-label',(changed()?'Save ':'Sold one ')+p.name+' '+vname(v))};
+  price.oninput=qty.oninput=sync;sync();
+  btn.onclick=()=>busy(btn,async()=>{
+    try{
+      if(changed()){
+        const a=num(price.value),b=num(qty.value);
+        if(a===null||a<0)return toast('Enter a price of 0 or more.');
+        if(b===null||b<0||!Number.isInteger(b))return toast('Enter a whole number for quantity.');
+        if(v.mrp!==null&&a>+v.mrp)return toast('Price is more than the MRP. Tap Edit to change both.');
+        const ch={};if(a!==+v.price)ch.price=a;if(b!==v.quantity)ch.quantity=b;
+        Object.assign(v,await run(db.from('product_variants').update(ch).eq('id',v.id).select('*').single()));
+        toast(`${p.name} ${vname(v)} saved.`);
+      }else{
+        v.quantity=await run(db.rpc('adjust_stock',{p_variant:v.id,p_delta:-1}));
+        toast(`Sold 1 ${p.name} ${vname(v)}. ${v.quantity} left.`,async()=>{
+          try{v.quantity=await run(db.rpc('adjust_stock',{p_variant:v.id,p_delta:1}));draw();toast('Sale undone.')}catch(x){toast(plain(x))}
+        });
+      }
+      draw();
+    }catch(x){toast(plain(x))}
+  }).then(sync);
+  return el('div',{className:'v'},el('strong',{},vname(v),el('small',{className:state[0],textContent:state[1]})),label('Price ₹',price),label('Quantity',qty),btn);
+}
+const num=s=>String(s).trim()===''||!isFinite(s)?null:+s;
+
+/* ---------- add / edit form ---------- */
+const F=$('form').elements;
+function fillCats(sel){
+  F.category_id.replaceChildren(...cats.map(c=>el('option',{value:c.id,textContent:c.name})),el('option',{value:'new',textContent:'+ New category…'}));
+  F.category_id.value=sel??cats[0]?.id??'new';$('newCatRow').hidden=F.category_id.value!=='new';
+}
+F.category_id.onchange=()=>$('newCatRow').hidden=F.category_id.value!=='new';
+function openForm(p){
+  editing=p||null;$('form').reset();showErr('formErr');
+  $('formTitle').textContent=p?'Edit item':'Add item';$('del').hidden=!p;
+  fillCats(p?.category_id);
+  ['name','description','season','fabric','fit','brand'].forEach(k=>F[k].value=p?.[k]||'');
+  F.is_active.checked=p?p.is_active:true;
+  photos.forEach(x=>x.file&&URL.revokeObjectURL(x.url));
+  photos=(p?.image_urls||[]).map(url=>({url}));drawPhotos();
+  $('sizes').replaceChildren();(p?.product_variants.length?p.product_variants:[null]).forEach(v=>addSize(v));
+  $('list').hidden=true;$('edit').hidden=false;dirty=false;scrollTo(0,0);
+}
+function closeForm(){$('edit').hidden=true;$('list').hidden=false;dirty=false}
+$('form').addEventListener('input',()=>dirty=true);
+$('add').onclick=()=>openForm();
+$('cancel').onclick=()=>{if(!dirty||confirm('Leave without saving your changes?'))closeForm()};
+addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
+
+function addSize(v){
+  const n=(k,o={})=>el('input',{type:'number',min:0,step:'any',inputMode:'decimal',value:v?.[k]==null?'':+v[k],...o});
+  const t=(k,o={})=>el('input',{value:v?.[k]||'',...o});
+  const cost=[].concat(v?.variant_costs||[])[0]?.cost_price;
+  const i={size:t('size',{placeholder:'M'}),color:t('color',{placeholder:'Black'}),price:n('price'),mrp:n('mrp'),
+    quantity:n('quantity',{step:1,inputMode:'numeric'}),low_stock_limit:n('low_stock_limit',{step:1,inputMode:'numeric'}),
+    cost_price:el('input',{type:'number',min:0,step:'any',inputMode:'decimal',value:cost==null?'':+cost}),sku:t('sku')};
+  if(!v)i.low_stock_limit.value=2;
+  const names={size:'Size',color:'Colour',price:'Price ₹',mrp:'MRP ₹',quantity:'Quantity',low_stock_limit:'Low stock at',cost_price:'Cost price ₹',sku:'Item code'};
+  const box=el('div',{className:'size'},el('div',{className:'g'},...Object.keys(names).map(k=>label(names[k],i[k]))),
+    el('button',{type:'button',className:'link',textContent:'Remove this size',onclick(){box.remove();dirty=true}}));
+  box.data={v,i};$('sizes').append(box);return i;
+}
+$('addSize').onclick=()=>{
+  const last=[...$('sizes').children].at(-1)?.data.i,i=addSize();dirty=true;
+  if(last)['color','price','mrp','cost_price','low_stock_limit'].forEach(k=>i[k].value=last[k].value);
+  i.size.focus();
+};
+
+function drawPhotos(){
+  $('photos').replaceChildren(...photos.map((x,n)=>el('div',{},el('img',{src:x.url,alt:'Photo '+(n+1)}),
+    n?el('button',{type:'button',className:'link',textContent:'Make first',onclick(){photos.unshift(...photos.splice(n,1));dirty=true;drawPhotos()}}):'',
+    el('button',{type:'button',className:'link',textContent:'Remove',onclick(){photos.splice(n,1);dirty=true;drawPhotos()}}))));
+}
+// phone photos are large, so shrink them before upload
+async function shrink(file){
+  const bmp=await createImageBitmap(file),k=Math.min(1,1400/Math.max(bmp.width,bmp.height));
+  const c=el('canvas',{width:Math.round(bmp.width*k),height:Math.round(bmp.height*k)}),x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('failed')),'image/jpeg',.82));
+}
+$('file').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  for(const f of files){
+    try{const b=await shrink(f);photos.push({file:b,url:URL.createObjectURL(b)});dirty=true}
+    catch{toast(`Could not open ${f.name}. Use a JPG or PNG photo.`)}
+  }
+  drawPhotos();
+};
+
+function readSizes(){
+  const out=[],seen=new Set();
+  [...$('sizes').children].forEach((box,n)=>{
+    const {v,i}=box.data,val=k=>i[k].value.trim(),at=`Size ${n+1}: `;
+    if(!v&&['size','price','mrp','quantity','cost_price','sku'].every(k=>!val(k)))return; // untouched blank box
+    if(!val('size'))throw new Error(at+'enter the size.');
+    const o={id:v?.id||null,size:val('size'),color:val('color'),sku:val('sku')};
+    ['price','mrp','quantity','low_stock_limit','cost_price'].forEach(k=>{
+      if(i[k].validity.badInput)throw new Error(at+'use numbers only.');
+      o[k]=num(val(k));
+      if(o[k]<0)throw new Error(at+'numbers cannot be below 0.');
+    });
+    if(o.price===null)throw new Error(at+'enter the price.');
+    if(o.quantity===null)throw new Error(at+'enter the quantity (0 if none left).');
+    if(![o.quantity,o.low_stock_limit??0].every(Number.isInteger))throw new Error(at+'quantity must be a whole number.');
+    if(o.mrp!==null&&o.mrp<o.price)throw new Error(at+'MRP cannot be less than the price.');
+    const key=(o.size+'|'+o.color).toLowerCase();
+    if(seen.has(key))throw new Error(at+'this size and colour is listed twice.');seen.add(key);
+    if(v&&o.quantity===v.quantity)delete o.quantity;
+    out.push(o);
+  });
+  return out;
+}
+$('form').onsubmit=e=>{
+  e.preventDefault();showErr('formErr');
+  busy($('save'),async()=>{
+    $('save').textContent='Saving…';
+    try{
+      if(!F.name.value.trim())throw new Error('Enter the item name.');
+      const variants=readSizes();
+      if(F.category_id.value==='new'){
+        const name=F.new_category.value.trim(),slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+        if(!slug)throw new Error('Enter the new category name in English letters.');
+        if(['all','summer','winter'].includes(slug))throw new Error('Use the Season box for Summer or Winter.');
+        const c=await run(db.from('categories').insert({name,slug}).select().single());
+        cats.push(c);fillCats(c.id);
+      }
+      for(const x of photos)if(x.file){
+        const path=crypto.randomUUID()+'.jpg';
+        await run(db.storage.from('product-photos').upload(path,x.file,{contentType:'image/jpeg',cacheControl:'31536000'}));
+        x.url=db.storage.from('product-photos').getPublicUrl(path).data.publicUrl;delete x.file;
+      }
+      await run(db.rpc('save_product',{p:{id:editing?.id||null,name:F.name.value,description:F.description.value.trim(),
+        category_id:+F.category_id.value,season:F.season.value,brand:F.brand.value.trim(),fabric:F.fabric.value.trim(),fit:F.fit.value.trim(),
+        image_urls:photos.map(x=>x.url),is_active:F.is_active.checked,variants}}));
+      closeForm();await load();toast('Item saved.');
+    }catch(x){showErr('formErr',plain(x))}
+    $('save').textContent='Save item';
+  });
+};
+$('del').onclick=()=>{
+  if(!confirm(`Delete "${editing.name}" and all its sizes? This cannot be undone. To keep it but take it off the website, use Hide.`))return;
+  busy($('del'),async()=>{
+    try{await run(db.from('products').delete().eq('id',editing.id).select().single());closeForm();await load();toast('Item deleted.')}
+    catch(x){showErr('formErr',plain(x))}
+  });
+};
+
+/* ---------- backup: opens in Excel or Google Sheets ---------- */
+$('backup').onclick=async()=>{
+  await load();
+  const safe=x=>{let s=x==null?'':String(x);if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const rows=[['Name','Description','Category','Season','Brand','Fabric','Fit','On website','Size','Colour','Item code','Price','MRP','Cost price','Quantity','Low stock at','Photos']];
+  items.forEach(p=>(p.product_variants.length?p.product_variants:[{}]).forEach(v=>rows.push([p.name,p.description,cats.find(c=>c.id===p.category_id)?.name,p.season,p.brand,p.fabric,p.fit,p.is_active?'Yes':'No',
+    v.size,v.color,v.sku,v.price,v.mrp,[].concat(v.variant_costs||[])[0]?.cost_price,v.quantity,v.low_stock_limit,p.image_urls.join(' ')])));
+  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(',')).join('\r\n')],{type:'text/csv'}));
+  el('a',{href:url,download:`bansal-garments-${new Date().toLocaleDateString('en-CA')}.csv`}).click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+/* ---------- start ---------- */
+(async()=>{
+  if(!cfg.url||!cfg.key||!window.supabase){
+    showLogin('login',!window.supabase?'Could not load the login tools. Check your internet and reload.':'Not connected yet. Add your Supabase Project URL and publishable key to config.js.');
+    $('loginBtn').disabled=$('forgot').disabled=true;return;
+  }
+  const recovering=/type=recovery/.test(location.hash);
+  db=supabase.createClient(cfg.url,cfg.key);
+  db.auth.onAuthStateChange(ev=>{
+    if(ev==='PASSWORD_RECOVERY')showLogin('new');
+    if(ev==='SIGNED_OUT'&&!$('app').hidden)showLogin('login','You have been logged out. Log in again.');
+  });
+  const {data:{session}}=await db.auth.getSession();
+  if(recovering)return showLogin(session?'new':'forgot',session?'':'That reset link has expired. Ask for a new one.');
+  if(!session)return showLogin();
+  try{await enter()}catch(x){showLogin('login',plain(x))}
+})();
+</script>
+</body>
+</html>

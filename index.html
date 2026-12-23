@@ -135,6 +135,21 @@
   .item-body a{display:inline-block;margin-top:.7rem;font-size:.85rem;font-weight:600;color:var(--gold)}
   .item-body a:hover{text-decoration:underline}
 
+  .item-body .specs{font-size:.8rem;margin-top:.15rem}
+  .price{margin-top:.55rem;font-size:1.15rem;font-weight:600;color:var(--dark)}
+  .price small{font-size:.8rem;font-weight:400;color:var(--muted)}
+  .price s{font-size:.88rem;font-weight:400;color:var(--muted);margin-left:.4rem}
+  .sizes{list-style:none;display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+  .sizes li{font-size:.76rem;line-height:1.35;padding:.3rem .65rem;border-radius:8px;background:#fff;border:1px solid var(--cream-2)}
+  .sizes b{font-weight:600}
+  .sizes .few{border-color:#d08a2a}
+  .sizes .few span{color:#9a5a08}
+  .sizes .in span{color:#2d7043}
+  .sizes .out{background:transparent;color:var(--muted)}
+  .sizes .out b{text-decoration:line-through}
+  .grid.loading{visibility:hidden}
+  .none{grid-column:1/-1;text-align:center;color:var(--muted);padding:2rem 0}
+
   /* SEASON BANNER */
   .seasons{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem}
   .season{position:relative;height:380px;border-radius:20px;overflow:hidden;color:#fff;display:flex;align-items:flex-end;padding:2.2rem}
@@ -272,7 +287,7 @@
     </div>
     <div class="cats">
       <div class="cat reveal" data-go="men"><img src="images/1617137968427-85924c800a22.jpg" alt="Men's wear"><div class="cat-info"><h3>Men's Wear</h3><p>Shirts, jeans & t-shirts</p><span class="arrow">View collection →</span></div></div>
-      <div class="cat reveal" data-go="kids-winter"><img src="images/1476234251651-f353703a034d.jpg" alt="Kids' wear"><div class="cat-info"><h3>Kids' Wear</h3><p>Summer & winter collection</p><span class="arrow">View collection →</span></div></div>
+      <div class="cat reveal" data-go="kids"><img src="images/1476234251651-f353703a034d.jpg" alt="Kids' wear"><div class="cat-info"><h3>Kids' Wear</h3><p>Summer & winter collection</p><span class="arrow">View collection →</span></div></div>
       <div class="cat reveal" data-go="girls"><img src="images/1621184455862-c163dfb30e0f.jpg" alt="Girls' wear"><div class="cat-info"><h3>Girls' Wear</h3><p>Jeans, tops & trendy styles</p><span class="arrow">View collection →</span></div></div>
       <div class="cat reveal" data-go="jackets"><img src="images/1551028719-00167b16eac5.jpg" alt="Jackets"><div class="cat-info"><h3>Jackets</h3><p>Leather, denim & bomber</p><span class="arrow">View collection →</span></div></div>
     </div>
@@ -282,8 +297,8 @@
 <!-- SEASONS -->
 <section style="padding-top:0">
   <div class="container seasons">
-    <a href="#collection" class="season w reveal" data-go="kids-winter"><img src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter wear"><div><small>New Arrivals</small><h3>Kids' Winter Wear</h3><p>Warm sweaters, cardigans and jackets</p></div></a>
-    <a href="#collection" class="season s reveal" data-go="kids-summer"><img src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer wear"><div><small>Cool & Comfy</small><h3>Kids' Summer Wear</h3><p>Light cotton t-shirts, frocks & shorts</p></div></a>
+    <a href="#collection" class="season w reveal" data-go="kids winter"><img src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter wear"><div><small>New Arrivals</small><h3>Kids' Winter Wear</h3><p>Warm sweaters, cardigans and jackets</p></div></a>
+    <a href="#collection" class="season s reveal" data-go="kids summer"><img src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer wear"><div><small>Cool & Comfy</small><h3>Kids' Summer Wear</h3><p>Light cotton t-shirts, frocks & shorts</p></div></a>
   </div>
 </section>
 
@@ -296,14 +311,16 @@
       <p>Tap a category to filter. Click any picture to see it bigger.</p>
       <div class="line"></div>
     </div>
-    <div class="filters">
+    <div class="filters" id="filters">
       <button class="filter active" data-f="all">All</button>
-      <button class="filter" data-f="men">Men's Jeans & Shirts</button>
-      <button class="filter" data-f="girls">Girls' Jeans & Tops</button>
-      <button class="filter" data-f="kids-summer">Kids' Summer</button>
-      <button class="filter" data-f="kids-winter">Kids' Winter</button>
+      <button class="filter" data-f="men">Men</button>
+      <button class="filter" data-f="girls">Girls</button>
+      <button class="filter" data-f="kids">Kids</button>
+      <button class="filter" data-f="summer">Summer</button>
+      <button class="filter" data-f="winter">Winter</button>
       <button class="filter" data-f="jackets">Jackets</button>
     </div>
+    <!-- These items show only if the database can't be reached. Change items in admin.html, not here. -->
     <div class="grid" id="grid">
       <!-- MEN -->
       <div class="item" data-c="men"><div class="item-img"><span class="badge">Men</span><img loading="lazy" src="images/1602810318383-e386cc2a3ccf.jpg" alt="Men's formal shirts"></div><div class="item-body"><h3>Formal Shirts</h3><p>Cotton & linen shirts in many colours</p><a href="#contact">Enquire →</a></div></div>
@@ -320,22 +337,22 @@
       <div class="item" data-c="girls"><div class="item-img"><span class="badge">Girls</span><img loading="lazy" src="images/1529139574466-a303027c1d8b.jpg" alt="Girls tops collection"></div><div class="item-body"><h3>Latest Tops Collection</h3><p>New designs every season</p><a href="#contact">Enquire →</a></div></div>
 
       <!-- KIDS SUMMER -->
-      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer t-shirt"></div><div class="item-body"><h3>Boys' Summer T-Shirts</h3><p>Breathable cotton, bright colours</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1518831959646-742c3a14ebf7.jpg" alt="Girls summer top"></div><div class="item-body"><h3>Girls' Summer Tops</h3><p>Cute prints & polka dots</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="kids-summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1622290291468-a28f7a7dc6a8.jpg" alt="Baby summer wear"></div><div class="item-body"><h3>Baby Summer Wear</h3><p>Soft & gentle on skin</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1471286174890-9c112ffca5b4.jpg" alt="Kids summer t-shirt"></div><div class="item-body"><h3>Boys' Summer T-Shirts</h3><p>Breathable cotton, bright colours</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1518831959646-742c3a14ebf7.jpg" alt="Girls summer top"></div><div class="item-body"><h3>Girls' Summer Tops</h3><p>Cute prints & polka dots</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids summer"><div class="item-img"><span class="badge summer">Kids Summer</span><img loading="lazy" src="images/1622290291468-a28f7a7dc6a8.jpg" alt="Baby summer wear"></div><div class="item-body"><h3>Baby Summer Wear</h3><p>Soft & gentle on skin</p><a href="#contact">Enquire →</a></div></div>
 
       <!-- KIDS WINTER -->
-      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter cardigan"></div><div class="item-body"><h3>Kids' Cardigans</h3><p>Warm knitted winter wear</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1476234251651-f353703a034d.jpg" alt="Kids winter sweaters"></div><div class="item-body"><h3>Sweaters & Hoodies</h3><p>Cosy styles for chilly days</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519457431-44ccd64a579b.jpg" alt="Kids denim jacket"></div><div class="item-body"><h3>Kids' Denim Jackets</h3><p>Stylish & warm layering</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="kids-winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1514090458221-65bb69cf63e6.jpg" alt="Kids winter shirts"></div><div class="item-body"><h3>Warm Shirts & Jackets</h3><p>Full-sleeve winter sets</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519238263530-99bdd11df2ea.jpg" alt="Kids winter cardigan"></div><div class="item-body"><h3>Kids' Cardigans</h3><p>Warm knitted winter wear</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1476234251651-f353703a034d.jpg" alt="Kids winter sweaters"></div><div class="item-body"><h3>Sweaters & Hoodies</h3><p>Cosy styles for chilly days</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1519457431-44ccd64a579b.jpg" alt="Kids denim jacket"></div><div class="item-body"><h3>Kids' Denim Jackets</h3><p>Stylish & warm layering</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="kids winter"><div class="item-img"><span class="badge winter">Kids Winter</span><img loading="lazy" src="images/1514090458221-65bb69cf63e6.jpg" alt="Kids winter shirts"></div><div class="item-body"><h3>Warm Shirts & Jackets</h3><p>Full-sleeve winter sets</p><a href="#contact">Enquire →</a></div></div>
 
       <!-- JACKETS -->
       <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1551028719-00167b16eac5.jpg" alt="Leather jacket"></div><div class="item-body"><h3>Leather Jackets</h3><p>Classic biker style</p><a href="#contact">Enquire →</a></div></div>
       <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1611312449408-fcece27cdbb7.jpg" alt="Denim jacket"></div><div class="item-body"><h3>Denim Jackets</h3><p>Timeless blue denim</p><a href="#contact">Enquire →</a></div></div>
       <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1591047139829-d91aecb6caea.jpg" alt="Bomber jacket"></div><div class="item-body"><h3>Bomber Jackets</h3><p>Light & trendy</p><a href="#contact">Enquire →</a></div></div>
       <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1544022613-e87ca75a784a.jpg" alt="Women's jacket"></div><div class="item-body"><h3>Women's Jackets</h3><p>Utility & winter jackets</p><a href="#contact">Enquire →</a></div></div>
-      <div class="item" data-c="jackets"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1520975954732-35dd22299614.jpg" alt="Men's leather jacket"></div><div class="item-body"><h3>Men's Winter Jackets</h3><p>Stay warm in style</p><a href="#contact">Enquire →</a></div></div>
+      <div class="item" data-c="jackets winter"><div class="item-img"><span class="badge">Jacket</span><img loading="lazy" src="images/1520975954732-35dd22299614.jpg" alt="Men's leather jacket"></div><div class="item-body"><h3>Men's Winter Jackets</h3><p>Stay warm in style</p><a href="#contact">Enquire →</a></div></div>
     </div>
   </div>
 </section>
@@ -432,6 +449,7 @@
 
 <div class="lightbox" id="lb"><span class="x">&times;</span><img src="" alt="Preview"></div>
 
+<script src="config.js"></script>
 <script>
   // sticky nav
   const nav=document.getElementById('nav');
@@ -440,23 +458,87 @@
   const mb=document.getElementById('menuBtn'),links=document.getElementById('links');
   mb.onclick=()=>{links.classList.toggle('open');mb.classList.toggle('open')};
   links.querySelectorAll('a').forEach(a=>a.onclick=()=>{links.classList.remove('open');mb.classList.remove('open')});
-  // filters
-  const btns=document.querySelectorAll('.filter'),items=document.querySelectorAll('.item');
+  // filters (an item's data-c holds its category and season, like "kids winter")
+  const grid=document.getElementById('grid'),filters=document.getElementById('filters');
+  let current='all';
   function applyFilter(f){
-    btns.forEach(b=>b.classList.toggle('active',b.dataset.f===f));
-    items.forEach(i=>i.classList.toggle('hide',f!=='all'&&i.dataset.c!==f));
+    current=f;
+    const want=f.split(' ');let shown=0;
+    filters.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',want.includes(b.dataset.f)));
+    grid.querySelectorAll('.item').forEach(i=>{
+      const has=i.dataset.c.split(' '),ok=f==='all'||want.every(w=>has.includes(w));
+      i.classList.toggle('hide',!ok);if(ok)shown++;
+    });
+    grid.querySelector('.none')?.remove();
+    if(!shown)grid.append(el('p','none','Nothing here right now. Call or WhatsApp us for new stock.'));
   }
-  btns.forEach(b=>b.onclick=()=>applyFilter(b.dataset.f));
+  filters.onclick=e=>{const b=e.target.closest('.filter');if(b)applyFilter(b.dataset.f)};
   document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',e=>{
     e.preventDefault();applyFilter(el.dataset.go);
     document.getElementById('collection').scrollIntoView({behavior:'smooth'});
   }));
   // lightbox
   const lb=document.getElementById('lb'),lbImg=lb.querySelector('img');
-  document.querySelectorAll('.item-img img').forEach(img=>img.onclick=()=>{
-    lbImg.src=img.src;lb.classList.add('open');
-  });
+  grid.onclick=e=>{if(e.target.matches('.item-img img')){lbImg.src=e.target.src;lb.classList.add('open')}};
   lb.onclick=e=>{if(e.target!==lbImg)lb.classList.remove('open')};
+
+  // items from the database
+  function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+  const rs=n=>'₹'+Number(n).toLocaleString('en-IN');
+  function card(p){
+    const season=(p.season||'').toLowerCase(),cat=p.categories;
+    const item=el('div','item');item.dataset.c=(cat.slug+' '+season).trim();
+    const box=el('div','item-img');
+    box.append(el('span',('badge '+season).trim(),[cat.name,p.season].filter(Boolean).join(' ')));
+    if(p.image_urls[0]){const img=el('img');img.loading='lazy';img.alt=p.name;img.src=p.image_urls[0];box.append(img)}
+    const body=el('div','item-body');
+    body.append(el('h3','',p.name));
+    if(p.description)body.append(el('p','',p.description));
+    const specs=[p.brand,p.fabric,p.fit&&(/fit$/i.test(p.fit)?p.fit:p.fit+' fit')].filter(Boolean).join(' · ');
+    if(specs)body.append(el('p','specs',specs));
+    const vs=p.product_variants.sort((a,b)=>a.sort_order-b.sort_order);
+    if(vs.length){
+      const left=vs.filter(v=>v.availability!=='Out of stock'),pool=left.length?left:vs;
+      const low=pool.reduce((a,b)=>+b.price<+a.price?b:a),price=el('div','price');
+      if(pool.some(v=>+v.price!==+low.price))price.append(el('small','','From '));
+      price.append(rs(low.price));
+      if(low.mrp&&+low.mrp>+low.price)price.append(el('s','',rs(low.mrp)));
+      const ul=el('ul','sizes');
+      vs.forEach(v=>{
+        const li=el('li',{'In stock':'in','Only a few left':'few'}[v.availability]||'out');
+        li.append(el('b','',[v.size,v.color].filter(Boolean).join(' ')),' ',el('span','',v.availability));
+        ul.append(li);
+      });
+      body.append(price,ul);
+    }
+    const a=el('a','','Enquire →');a.href='#contact';body.append(a);
+    item.append(box,body);return item;
+  }
+  async function loadItems(){
+    const c=window.BG_CONFIG||{};
+    if(!c.url||!c.key)return;
+    grid.classList.add('loading');
+    try{
+      const get=async q=>{
+        const r=await fetch(c.url.replace(/\/+$/,'')+'/rest/v1/'+q,{headers:{apikey:c.key},signal:AbortSignal.timeout(8000)});
+        if(!r.ok)throw new Error('Database answered '+r.status);
+        return r.json();
+      };
+      const [cats,items]=await Promise.all([
+        get('categories?select=name,slug&order=sort_order,id'),
+        get('products?select=id,name,description,season,brand,fabric,fit,image_urls,categories(name,slug),product_variants(size,color,price,mrp,availability,sort_order)&is_active=eq.true&order=created_at.desc')
+      ]);
+      grid.replaceChildren(...items.map(card));
+      // add a button for any category made later in the admin page
+      cats.forEach(k=>{
+        if([...filters.children].some(b=>b.dataset.f===k.slug))return;
+        const b=el('button','filter',k.name);b.dataset.f=k.slug;filters.append(b);
+      });
+      applyFilter(current);
+    }catch(e){console.warn('Showing the saved items instead.',e)}
+    grid.classList.remove('loading');
+  }
+  loadItems();
   // reveal on scroll
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('show');io.unobserve(e.target)}}),{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
