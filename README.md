@@ -15,6 +15,9 @@ The shop sells men's wear, kids' wear (summer & winter), girls' wear, fashionabl
 |---|---|
 | ![Desktop](preview/desktop-first-screen.png) | ![Mobile](preview/mobile-first-screen.png) |
 
+## Managing items
+Items, prices and stock live in Supabase and are managed at `/admin.html`. The database files in `database/` are run in number order in the Supabase SQL Editor. `config.js` holds the project URL and publishable key only; never add the secret key.
+
 ## Run locally
 Open `index.html` in any browser. No build step is needed.
 

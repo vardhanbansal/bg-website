@@ -496,6 +496,7 @@
     if(p.description)body.append(el('p','',p.description));
     const specs=[p.brand,p.fabric,p.fit&&(/fit$/i.test(p.fit)?p.fit:p.fit+' fit')].filter(Boolean).join(' · ');
     if(specs)body.append(el('p','specs',specs));
+    (p.extra_public||[]).forEach(x=>body.append(el('p','specs',x.name+': '+x.value)));
     const vs=p.product_variants.sort((a,b)=>a.sort_order-b.sort_order);
     if(vs.length){
       const left=vs.filter(v=>v.availability!=='Out of stock'),pool=left.length?left:vs;
@@ -514,31 +515,52 @@
     const a=el('a','','Enquire →');a.href='#contact';body.append(a);
     item.append(box,body);return item;
   }
+  const cfg=window.BG_CONFIG||{};
+  let last='';
   async function loadItems(){
-    const c=window.BG_CONFIG||{};
-    if(!c.url||!c.key)return;
-    grid.classList.add('loading');
+    const get=async q=>{
+      const r=await fetch(cfg.url.replace(/\/+$/,'')+'/rest/v1/'+q,{headers:{apikey:cfg.key},cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!r.ok)throw new Error('Database answered '+r.status);
+      return r.json();
+    };
     try{
-      const get=async q=>{
-        const r=await fetch(c.url.replace(/\/+$/,'')+'/rest/v1/'+q,{headers:{apikey:c.key},signal:AbortSignal.timeout(8000)});
-        if(!r.ok)throw new Error('Database answered '+r.status);
-        return r.json();
-      };
-      const [cats,items]=await Promise.all([
+      const data=await Promise.all([
         get('categories?select=name,slug&order=sort_order,id'),
-        get('products?select=id,name,description,season,brand,fabric,fit,image_urls,categories(name,slug),product_variants(size,color,price,mrp,availability,sort_order)&is_active=eq.true&order=created_at.desc')
+        get('products?select=id,name,description,season,brand,fabric,fit,image_urls,extra_public,categories(name,slug),product_variants(size,color,price,mrp,availability,sort_order)&is_active=eq.true&order=created_at.desc')
       ]);
-      grid.replaceChildren(...items.map(card));
-      // add a button for any category made later in the admin page
-      cats.forEach(k=>{
-        if([...filters.children].some(b=>b.dataset.f===k.slug))return;
-        const b=el('button','filter',k.name);b.dataset.f=k.slug;filters.append(b);
-      });
-      applyFilter(current);
-    }catch(e){console.warn('Showing the saved items instead.',e)}
+      const now=JSON.stringify(data);
+      if(now!==last){ // redraw only when something changed
+        last=now;const [cats,items]=data;
+        grid.replaceChildren(...items.map(card));
+        // add a button for any category made later in the admin page
+        cats.forEach(k=>{
+          if([...filters.children].some(b=>b.dataset.f===k.slug))return;
+          const b=el('button','filter',k.name);b.dataset.f=k.slug;filters.append(b);
+        });
+        applyFilter(current);
+      }
+    }catch(e){console.warn('Could not load the latest items.',e)}
     grid.classList.remove('loading');
   }
-  loadItems();
+  // live updates: the database says "something changed" and the items reload.
+  // If that connection is blocked, the page checks once a minute instead.
+  let live=false,timer;
+  const refresh=()=>{clearTimeout(timer);timer=setTimeout(loadItems,300+Math.random()*700)};
+  function goLive(){
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+    s.integrity='sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';s.crossOrigin='anonymous';
+    s.onload=()=>supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+      .channel('shop').on('postgres_changes',{event:'UPDATE',schema:'public',table:'live_updates'},refresh)
+      .subscribe(st=>{live=st==='SUBSCRIBED';if(live)refresh()});
+    document.head.append(s);
+  }
+  if(cfg.url&&cfg.key){
+    grid.classList.add('loading');
+    loadItems().then(goLive);
+    setInterval(()=>{if(!live&&!document.hidden)loadItems()},60000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+  }
   // reveal on scroll
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('show');io.unobserve(e.target)}}),{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));

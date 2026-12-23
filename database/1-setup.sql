@@ -1,6 +1,7 @@
 -- Bansal Garments: database setup
 -- Paste this whole file into Supabase > SQL Editor and press Run.
 -- It is safe to run more than once. It never deletes your items.
+-- If you ever run it again, run 3-fields-excel-live.sql again after it.
 
 -- 1. TABLES ---------------------------------------------------------------
 

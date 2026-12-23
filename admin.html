@@ -61,6 +61,18 @@
   .v label{font-size:.72rem;color:var(--muted)}
   .v .btn{padding:.5rem .8rem;min-width:74px}
 
+  .more{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.9rem}
+  .more .btn{padding:.5rem .9rem;font-size:.9rem}
+  .fields>div,.chg{border-top:1px solid #eee6db;padding:.8rem 0}
+  .fields>div{display:flex;gap:.6rem;align-items:center}
+  .fields>div>span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .fields small,.chg small{display:block;color:var(--muted);font-size:.8rem}
+  .chg ul,.bad{padding-left:1.1rem;font-size:.9rem}
+  .bad{color:var(--red);margin:.6rem 0}
+  .note{background:var(--cream);border-radius:10px;padding:.8rem 1rem;font-size:.88rem;margin:.8rem 0}
+  #live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9ab98;margin-right:.4rem}
+  #live.on{background:#3a9b5c}
+
   /* form */
   .form{background:#fff;border-radius:16px;padding:1.3rem;margin-top:1.2rem}
   .form h2{font-size:1.5rem;margin-bottom:1rem}
@@ -104,7 +116,6 @@
   <header><div class="wrap">
     <h1>Bansal Garments</h1>
     <a href="./" target="_blank">Website</a>
-    <button id="backup">Backup</button>
     <button id="logout">Log out</button>
   </div></header>
 
@@ -117,7 +128,13 @@
       </select>
       <button class="btn main" id="add">+ Add item</button>
     </div>
-    <p class="sum" id="sum" role="status"></p>
+    <div class="more">
+      <button class="btn" id="exp">Export to Excel</button>
+      <button class="btn" id="impBtn">Import from Excel</button>
+      <button class="btn" id="fieldsBtn">Data fields</button>
+      <input type="file" id="impFile" accept=".xlsx" hidden>
+    </div>
+    <p class="sum"><span id="live" title="Not live"></span><span id="sum" role="status"></span></p>
     <div id="rows"></div>
   </main>
 
@@ -134,6 +151,7 @@
         <label>Fit<input name="fit" list="fits" placeholder="Regular"></label>
         <label>Brand <span class="hint">(optional)</span><input name="brand"></label>
       </div>
+      <div class="g" id="extra" style="margin-top:.9rem"></div>
       <datalist id="fits"><option>Slim</option><option>Regular</option><option>Baggy</option></datalist>
 
       <h3>Photos</h3>
@@ -155,6 +173,35 @@
       </div>
     </form>
   </main>
+
+  <main class="wrap" id="fields" hidden>
+    <div class="form">
+      <h2>Data fields</h2>
+      <p class="hint">Add your own details for each item, such as Sleeve or Occasion. They appear in the item form and in Excel.</p>
+      <div class="fields" id="fieldRows" style="margin-top:.8rem"></div>
+      <form id="fieldForm" novalidate>
+        <h3 id="fieldTitle">Add a field</h3>
+        <div class="g">
+          <label>Field name<input name="name" maxlength="40" placeholder="Sleeve"></label>
+          <label>Type<select name="kind"><option value="text">Text</option><option value="number">Number</option><option value="choice">Choose from a list</option></select></label>
+          <label class="full" id="optRow" hidden>Choices, separated by commas<input name="options" placeholder="Half sleeve, Full sleeve"></label>
+        </div>
+        <label class="check" style="margin-top:.6rem"><input type="checkbox" name="show_on_site" checked> Customers can see this on the website</label>
+        <p class="err" id="fieldErr" role="alert" hidden></p>
+        <div class="bar"><button class="btn main" id="fieldSave">Add field</button><button type="button" class="btn" id="fieldCancel" hidden>Cancel</button><button type="button" class="btn" id="fieldsBack">Back to items</button></div>
+      </form>
+      <p class="hint" style="margin-top:1.2rem">Always included: name, description, category, season, fabric, fit, brand, size, colour, price, MRP, cost price, quantity, low stock and item code.</p>
+    </div>
+  </main>
+
+  <main class="wrap" id="imp" hidden>
+    <div class="form">
+      <h2>Import from Excel</h2>
+      <div id="impBody"></div>
+      <p class="err" id="impErr" role="alert" hidden></p>
+      <div class="bar"><button class="btn main" id="impGo">Import</button><button class="btn" id="impCancel">Cancel</button></div>
+    </div>
+  </main>
 </div>
 
 <div id="toast" role="status" hidden></div>
@@ -165,7 +212,7 @@
 const $=id=>document.getElementById(id), cfg=window.BG_CONFIG||{};
 function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
 const label=(text,input)=>el('label',{},text,input);
-let db,cats=[],items=[],editing=null,photos=[],mode='login',dirty=false;
+let db,cats=[],items=[],fields=[],editing=null,upgraded=true,photos=[],mode='login',dirty=false;
 
 /* ---------- small helpers ---------- */
 let toastTimer;
@@ -179,6 +226,7 @@ function plain(e){
   if(/quantity_check/.test(m))return 'Quantity cannot go below 0.';
   if(/one_per_size/.test(m))return 'The same size and colour is listed twice.';
   if(/sku_key/.test(m))return 'That item code is already used by another item.';
+  if(/custom_fields_name/.test(m))return 'You already have a field with that name.';
   if(/categories_(name|slug)_key/.test(m))return 'That category already exists.';
   if(/Invalid login/i.test(m))return 'Wrong email or password.';
   if(/fetch|network/i.test(m))return 'Could not reach the database. Check your internet and try again.';
@@ -222,21 +270,24 @@ async function enter(){
     return showLogin('login','This login is not set as admin yet. Run 2-make-admin.sql in Supabase with this email.');
   }
   $('login').hidden=true;$('app').hidden=false;$('pass').value='';
-  closeForm();await load();
+  closeForm();await load();startLive();
 }
-$('logout').onclick=async()=>{if(dirty&&!confirm('Leave without saving your changes?'))return;dirty=false;await db.auth.signOut();items=[];$('rows').replaceChildren();showLogin()};
+$('logout').onclick=async()=>{if(dirty&&!confirm('Leave without saving your changes?'))return;dirty=false;stopLive();await db.auth.signOut();items=[];$('rows').replaceChildren();showLogin()};
 
 /* ---------- list ---------- */
 async function load(){
-  $('sum').textContent='Loading…';
+  if(!items.length)$('sum').textContent='Loading…';
   try{
+    const f=await db.from('custom_fields').select('*').order('sort_order').order('id');
+    upgraded=!f.error;fields=f.data||[];
+    if(f.error&&!/custom_fields/.test(f.error.message))throw f.error; // table missing = update not run yet
     [cats,items]=await Promise.all([
       run(db.from('categories').select('*').order('sort_order').order('id')),
       run(db.from('products').select('*,product_variants(*,variant_costs(cost_price))').order('created_at',{ascending:false}))
     ]);
     items.forEach(p=>p.product_variants.sort((a,b)=>a.sort_order-b.sort_order));
-    draw();
-  }catch(x){$('sum').textContent=plain(x)}
+    draw();return true;
+  }catch(x){$('sum').textContent=plain(x);return false}
 }
 const isLow=v=>v.quantity<=v.low_stock_limit;
 const vname=v=>[v.size,v.color].filter(Boolean).join(' ');
@@ -244,7 +295,7 @@ function draw(){
   const q=$('q').value.trim().toLowerCase(),f=$('show').value;
   const list=items.filter(p=>{
     const c=cats.find(c=>c.id===p.category_id)?.name||'';
-    const text=[p.name,p.description,p.brand,p.fabric,p.season,c,...p.product_variants.map(v=>v.sku)].join(' ').toLowerCase();
+    const text=[p.name,p.description,p.brand,p.fabric,p.season,c,...Object.values(p.extra||{}),...p.product_variants.map(v=>v.sku)].join(' ').toLowerCase();
     return text.includes(q)&&(!f||(f==='low'&&p.product_variants.some(isLow))||(f==='none'&&!p.product_variants.length)||(f==='off'&&!p.is_active));
   });
   const low=items.flatMap(p=>p.product_variants).filter(isLow).length;
@@ -263,7 +314,7 @@ function row(p){
     el('div',{className:'p-top'},
       p.image_urls[0]?el('img',{src:p.image_urls[0],alt:'',loading:'lazy'}):el('span',{className:'noimg'}),
       el('div',{},el('h2',{textContent:p.name}),
-        el('p',{className:'hint',textContent:[c,p.season,p.fabric,p.fit].filter(Boolean).join(' · ')}),
+        el('p',{className:'hint',textContent:[c,p.season,p.fabric,p.fit,...fields.map(f=>p.extra?.[f.id]).filter(x=>x!=null)].filter(x=>x!=null&&x!=='').join(' · ')}),
         el('div',{className:'p-btns'},el('button',{className:'btn',textContent:'Edit',onclick:()=>openForm(p)}),hide))));
   if(!p.product_variants.length)box.append(el('p',{className:'hint',style:'margin-top:.7rem',textContent:'No sizes or prices yet. Tap Edit to add them.'}));
   p.product_variants.forEach(v=>box.append(sizeRow(p,v)));
@@ -291,7 +342,7 @@ function sizeRow(p,v){
       }else{
         v.quantity=await run(db.rpc('adjust_stock',{p_variant:v.id,p_delta:-1}));
         toast(`Sold 1 ${p.name} ${vname(v)}. ${v.quantity} left.`,async()=>{
-          try{v.quantity=await run(db.rpc('adjust_stock',{p_variant:v.id,p_delta:1}));draw();toast('Sale undone.')}catch(x){toast(plain(x))}
+          try{await run(db.rpc('adjust_stock',{p_variant:v.id,p_delta:1}));await load();toast('Sale undone.')}catch(x){toast(plain(x))}
         });
       }
       draw();
@@ -313,13 +364,22 @@ function openForm(p){
   $('formTitle').textContent=p?'Edit item':'Add item';$('del').hidden=!p;
   fillCats(p?.category_id);
   ['name','description','season','fabric','fit','brand'].forEach(k=>F[k].value=p?.[k]||'');
+  $('extra').replaceChildren(...fields.map(f=>{
+    const v=p?.extra?.[f.id]??'';let i;
+    if(f.kind==='choice'){
+      const o=[...f.options];if(v!==''&&!o.includes(String(v)))o.push(String(v));
+      i=el('select',{},el('option',{value:'',textContent:'–'}),...o.map(x=>el('option',{value:x,textContent:x})));
+    }else i=el('input',f.kind==='number'?{type:'number',step:'any'}:{maxLength:200});
+    i.value=v;i.dataset.field=f.id;return label(f.name,i);
+  }));
   F.is_active.checked=p?p.is_active:true;
   photos.forEach(x=>x.file&&URL.revokeObjectURL(x.url));
   photos=(p?.image_urls||[]).map(url=>({url}));drawPhotos();
   $('sizes').replaceChildren();(p?.product_variants.length?p.product_variants:[null]).forEach(v=>addSize(v));
-  $('list').hidden=true;$('edit').hidden=false;dirty=false;scrollTo(0,0);
+  view('edit');
 }
-function closeForm(){$('edit').hidden=true;$('list').hidden=false;dirty=false}
+function view(id){['list','edit','fields','imp'].forEach(x=>$(x).hidden=x!==id);dirty=false;scrollTo(0,0)}
+function closeForm(){view('list')}
 $('form').addEventListener('input',()=>dirty=true);
 $('add').onclick=()=>openForm();
 $('cancel').onclick=()=>{if(!dirty||confirm('Leave without saving your changes?'))closeForm()};
@@ -394,7 +454,11 @@ $('form').onsubmit=e=>{
     $('save').textContent='Saving…';
     try{
       if(!F.name.value.trim())throw new Error('Enter the item name.');
-      const variants=readSizes();
+      const variants=readSizes(),extra={...(editing?.extra||{})};
+      $('extra').querySelectorAll('[data-field]').forEach(i=>{
+        if(i.validity.badInput)throw new Error(fields.find(f=>f.id==i.dataset.field).name+': use numbers only.');
+        const v=i.value.trim();if(v==='')delete extra[i.dataset.field];else extra[i.dataset.field]=i.type==='number'?+v:v;
+      });
       if(F.category_id.value==='new'){
         const name=F.new_category.value.trim(),slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
         if(!slug)throw new Error('Enter the new category name in English letters.');
@@ -409,7 +473,7 @@ $('form').onsubmit=e=>{
       }
       await run(db.rpc('save_product',{p:{id:editing?.id||null,name:F.name.value,description:F.description.value.trim(),
         category_id:+F.category_id.value,season:F.season.value,brand:F.brand.value.trim(),fabric:F.fabric.value.trim(),fit:F.fit.value.trim(),
-        image_urls:photos.map(x=>x.url),is_active:F.is_active.checked,variants}}));
+        image_urls:photos.map(x=>x.url),is_active:F.is_active.checked,variants,...(upgraded?{extra}:{})}}));
       closeForm();await load();toast('Item saved.');
     }catch(x){showErr('formErr',plain(x))}
     $('save').textContent='Save item';
@@ -423,17 +487,262 @@ $('del').onclick=()=>{
   });
 };
 
-/* ---------- backup: opens in Excel or Google Sheets ---------- */
-$('backup').onclick=async()=>{
-  await load();
-  const safe=x=>{let s=x==null?'':String(x);if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const rows=[['Name','Description','Category','Season','Brand','Fabric','Fit','On website','Size','Colour','Item code','Price','MRP','Cost price','Quantity','Low stock at','Photos']];
-  items.forEach(p=>(p.product_variants.length?p.product_variants:[{}]).forEach(v=>rows.push([p.name,p.description,cats.find(c=>c.id===p.category_id)?.name,p.season,p.brand,p.fabric,p.fit,p.is_active?'Yes':'No',
-    v.size,v.color,v.sku,v.price,v.mrp,[].concat(v.variant_costs||[])[0]?.cost_price,v.quantity,v.low_stock_limit,p.image_urls.join(' ')])));
-  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(',')).join('\r\n')],{type:'text/csv'}));
-  el('a',{href:url,download:`bansal-garments-${new Date().toLocaleDateString('en-CA')}.csv`}).click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+/* ---------- data fields ---------- */
+const NEED='First run 3-fields-excel-live.sql in the Supabase SQL Editor, then reload this page.';
+const FF=$('fieldForm').elements;let fieldEdit=null;
+function resetField(f){
+  fieldEdit=f||null;$('fieldForm').reset();showErr('fieldErr');
+  if(f){FF.name.value=f.name;FF.kind.value=f.kind;FF.options.value=f.options.join(', ');FF.show_on_site.checked=f.show_on_site}
+  $('optRow').hidden=FF.kind.value!=='choice';
+  $('fieldTitle').textContent=f?`Change "${f.name}"`:'Add a field';$('fieldSave').textContent=f?'Save changes':'Add field';$('fieldCancel').hidden=!f;
+}
+FF.kind.onchange=()=>$('optRow').hidden=FF.kind.value!=='choice';
+function drawFields(){
+  $('fieldRows').replaceChildren(...fields.map(f=>{
+    const used=items.filter(p=>p.extra?.[f.id]!=null).length;
+    const del=el('button',{className:'btn danger',textContent:'Delete',onclick(){
+      if(!confirm(`Delete the field "${f.name}"?`+(used?` Its values will be removed from ${used} item${used>1?'s':''}. This cannot be undone.`:'')))return;
+      busy(del,async()=>{try{await run(db.from('custom_fields').delete().eq('id',f.id).select().single());await load();resetField();drawFields();toast('Field deleted.')}catch(x){toast(plain(x))}});
+    }});
+    return el('div',{},el('span',{},f.name,el('small',{textContent:[{text:'Text',number:'Number',choice:'List: '+f.options.join(', ')}[f.kind],f.show_on_site?'Customers can see it':'Only you can see it'].join(' · ')})),
+      el('button',{className:'btn',textContent:'Change',onclick(){resetField(f);FF.name.focus()}}),del);
+  }));
+  if(!fields.length)$('fieldRows').append(el('p',{className:'hint',textContent:'You have not added any fields yet.'}));
+}
+$('fieldsBtn').onclick=()=>{if(!upgraded)return toast(NEED);resetField();drawFields();view('fields')};
+$('fieldsBack').onclick=()=>{draw();view('list')};$('fieldCancel').onclick=()=>resetField();
+$('fieldForm').onsubmit=e=>{
+  e.preventDefault();showErr('fieldErr');
+  busy($('fieldSave'),async()=>{
+    try{
+      const name=FF.name.value.trim(),kind=FF.kind.value;
+      if(!name)throw new Error('Enter the field name.');
+      if(COLS.some(c=>key(c.h)===key(name)))throw new Error(`"${name}" is already one of the standard fields.`);
+      const options=kind==='choice'?[...new Set(FF.options.value.split(',').map(x=>x.trim()).filter(Boolean))]:[];
+      if(kind==='choice'&&options.length<2)throw new Error('Enter at least 2 choices, separated by commas.');
+      const row={name,kind,options,show_on_site:FF.show_on_site.checked};
+      await run(fieldEdit?db.from('custom_fields').update(row).eq('id',fieldEdit.id).select().single():db.from('custom_fields').insert(row).select().single());
+      const was=fieldEdit;await load();resetField();drawFields();toast(was?'Field changed.':`${name} added.`);
+    }catch(x){showErr('fieldErr',plain(x))}
+  });
 };
+
+/* ---------- Excel ---------- */
+const key=x=>String(x??'').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+const costOf=v=>{const c=[].concat(v?.variant_costs||[])[0]?.cost_price;return c==null?null:+c};
+const catName=p=>cats.find(c=>c.id===p.category_id)?.name||'';
+// lvl: i = whole item, s = one size, x = for matching only.  t: type of value
+const COLS=[
+  {h:'Item',k:'name',lvl:'i',w:28},{h:'Size',k:'size',lvl:'s',w:10},{h:'Colour',k:'color',lvl:'s',w:12},
+  {h:'Quantity',k:'quantity',lvl:'s',t:'int',w:10},{h:'Price',k:'price',lvl:'s',t:'num',w:10},{h:'MRP',k:'mrp',lvl:'s',t:'num',w:10},
+  {h:'Cost price',k:'cost_price',lvl:'s',t:'num',w:11},{h:'Low stock at',k:'low_stock_limit',lvl:'s',t:'int',w:12},{h:'Item code',k:'sku',lvl:'s',w:14},
+  {h:'Category',k:'category_id',lvl:'i',w:14},{h:'Season',k:'season',lvl:'i',w:11},{h:'Fabric',k:'fabric',lvl:'i',w:14},{h:'Fit',k:'fit',lvl:'i',w:11},
+  {h:'Brand',k:'brand',lvl:'i',w:14},{h:'Description',k:'description',lvl:'i',w:36},{h:'On website',k:'is_active',lvl:'i',w:11},
+  {h:'Item ID',k:'item_id',lvl:'x',w:12},{h:'Size ID',k:'size_id',lvl:'x',w:12},{h:'Quantity when exported',k:'qty_was',lvl:'x',w:22},{h:'Photo links',k:'photos',lvl:'x',w:30}
+];
+const allCols=()=>{const c=[...COLS],at=c.findIndex(x=>x.lvl==='x');c.splice(at,0,...fields.map(f=>({h:f.name,k:'f'+f.id,lvl:'i',f,w:14})));return c};
+let excelLib;
+function excel(){
+  return excelLib??=new Promise((ok,no)=>{
+    const s=el('script',{src:'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',integrity:'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz',crossOrigin:'anonymous'});
+    s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{excelLib=null;no(new Error('Could not load the Excel tools. Check your internet and try again.'))};
+    document.head.append(s);
+  });
+}
+$('exp').onclick=()=>busy($('exp'),async()=>{
+  try{
+    const X=await excel();if(!await load())return;
+    const wb=new X.Workbook(),ws=wb.addWorksheet('Stock',{views:[{state:'frozen',xSplit:1,ySplit:1}]}),cols=allCols();
+    ws.columns=cols.map(c=>({header:c.h,key:c.k,width:c.w,style:{numFmt:c.t==='int'?'0':c.t==='num'?'#,##0.##':c.f?.kind==='number'?'General':'@'}}));
+    items.forEach(p=>(p.product_variants.length?p.product_variants:[null]).forEach(v=>{
+      const row={name:p.name,category_id:catName(p),season:p.season||'All year',fabric:p.fabric,fit:p.fit,brand:p.brand,description:p.description,
+        is_active:p.is_active?'Yes':'No',item_id:p.id,photos:p.image_urls.join(' ')};
+      fields.forEach(f=>row['f'+f.id]=p.extra?.[f.id]??null);
+      if(v)Object.assign(row,{size:v.size,color:v.color,quantity:v.quantity,price:+v.price,mrp:v.mrp==null?null:+v.mrp,cost_price:costOf(v),
+        low_stock_limit:v.low_stock_limit,sku:v.sku,size_id:v.id,qty_was:v.quantity});
+      ws.addRow(row);
+    }));
+    ws.getRow(1).eachCell((c,n)=>{c.numFmt='@';c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:cols[n-1].lvl==='x'?'FF8A8178':'FF141414'}}});
+    ws.autoFilter={from:{row:1,column:1},to:{row:1,column:cols.length}};
+    const end=ws.rowCount+300,list=(k,o)=>{
+      const f='"'+o.join(',')+'"',n=cols.findIndex(c=>c.k===k)+1;
+      if(f.length>255||o.some(x=>/[",]/.test(x)))return; // Excel's limit for a dropdown
+      const L=ws.getColumn(n).letter;ws.dataValidations.add(`${L}2:${L}${end}`,{type:'list',allowBlank:true,formulae:[f],showErrorMessage:true,error:'Choose from the list'});
+    };
+    list('category_id',cats.map(c=>c.name));list('season',['All year','Summer','Winter']);list('is_active',['Yes','No']);
+    fields.filter(f=>f.kind==='choice').forEach(f=>list('f'+f.id,f.options));
+    const h=wb.addWorksheet('How to use');h.getColumn(1).width=100;
+    ['Each row is one size of an item.','To update stock or prices, change the numbers in the Stock sheet and save.',
+     'To add a size to an item, add a row with the same Item name and a new Size.','To add a new item, add a row with a new Item name, Category, Size, Price and Quantity.',
+     'Leave the grey columns at the end alone. They match rows to your items. Keep them empty in new rows.',
+     'Deleting a row does not delete anything. Delete items in the admin page.','Photos are added in the admin page, not here.',
+     'When done, open the admin page and use Import from Excel. You will see every change before it is saved.'].forEach(t=>h.addRow([t]));
+    const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    el('a',{href:url,download:`bansal-garments-${new Date().toLocaleDateString('en-CA')}.xlsx`}).click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Excel file downloaded.');
+  }catch(x){toast(plain(x))}
+});
+
+function cellText(c){ // what the person sees in a cell, as text, number or date
+  let v=c.value;
+  if(v&&typeof v==='object'&&!(v instanceof Date)){
+    if(v.error)throw new Error('has an Excel error ('+v.error+')');
+    if('formula'in v||'sharedFormula'in v){v=v.result;if(v?.error)throw new Error('has an Excel error ('+v.error+')')}
+    else if(v.richText)v=v.richText.map(t=>t.text).join('');
+    else if('text'in v)v=typeof v.text==='object'?v.text.richText.map(t=>t.text).join(''):v.text;
+  }
+  return typeof v==='string'?v.trim():v??'';
+}
+const money=x=>typeof x==='number'?x:/^(₹|rs\.?)?\s*-?[\d,]*\.?\d+$/i.test(x)?+x.replace(/^(₹|rs\.?)\s*/i,'').replace(/,/g,''):NaN;
+let plan=null;
+async function readExcel(file){
+  const X=await excel(),wb=new X.Workbook();
+  try{await wb.xlsx.load(await file.arrayBuffer())}catch{throw new Error('Could not read this file. Save it as an Excel Workbook (.xlsx) and try again.')}
+  const ws=wb.getWorksheet('Stock')||wb.worksheets[0];if(!ws)throw new Error('This file has no sheets.');
+  if(ws.rowCount>5001)throw new Error('Import at most 5,000 rows at a time.');
+  const cols=allCols(),at={},ignored=[],bad=[];
+  ws.getRow(1).eachCell((c,n)=>{
+    let h='';try{h=String(cellText(c))}catch{}
+    const m=cols.find(x=>key(x.h)===key(h));
+    if(!m)h&&ignored.push(h);else if(at[m.k])bad.push(`The column "${m.h}" is there twice.`);else at[m.k]=n;
+  });
+  if(!at.name)throw new Error('The first row must have a column called "Item". Use Export to Excel to get the right layout.');
+  const groups=new Map(),byId=new Map(items.map(p=>[p.id,p]));
+  for(let n=2;n<=ws.rowCount;n++){
+    const row=ws.getRow(n),o={n};const err=m=>bad.push(`Row ${n}: ${m}`);let ok=true,any=false;
+    for(const c of cols){
+      if(!at[c.k])continue;
+      let v;try{v=cellText(row.getCell(at[c.k]))}catch(x){err(c.h+' '+x.message);ok=false;any=true;continue}
+      if(v!=='')any=true;
+      if(v instanceof Date){err(`Excel changed ${c.h} into a date. Format that cell as Text and type it again.`);ok=false;continue}
+      if(c.lvl==='x'){o[c.k]=c.k==='qty_was'?(v===''?null:+v):String(v);continue}
+      if(c.t||c.f?.kind==='number'){
+        if(v===''){o[c.k]=null;continue}
+        const x=money(v);
+        if(!isFinite(x)){err(`${c.h} "${v}" is not a number.`);ok=false;continue}
+        if(c.t&&x<0){err(`${c.h} cannot be below 0.`);ok=false;continue}
+        if(c.t==='int'&&!Number.isInteger(x)){err(`${c.h} must be a whole number.`);ok=false;continue}
+        o[c.k]=c.t==='num'?Math.round(x*100)/100:x;continue;
+      }
+      v=String(v);
+      if(c.k==='category_id'&&v){const m=cats.find(x=>key(x.name)===key(v));if(!m){err(`There is no category "${v}". Use ${cats.map(x=>x.name).join(', ')}.`);ok=false;continue}v=m.id}
+      if(c.k==='season'){const m={'':null,allyear:null,summer:'Summer',winter:'Winter'}[key(v)];if(m===undefined){err('Season must be All year, Summer or Winter.');ok=false;continue}v=m}
+      if(c.k==='is_active'){const m={'':null,yes:true,y:true,true:true,no:false,n:false,false:false}[key(v)];if(m===undefined){err('On website must be Yes or No.');ok=false;continue}v=m}
+      if(c.f?.kind==='choice'&&v){const m=c.f.options.find(x=>key(x)===key(v));if(!m){err(`${c.h} must be one of: ${c.f.options.join(', ')}.`);ok=false;continue}v=m}
+      o[c.k]=v===''?null:v;
+    }
+    if(!any)continue;
+    if(!ok)continue;
+    // find the item this row belongs to
+    let p=null;
+    if(o.size_id){p=items.find(x=>x.product_variants.some(v=>v.id===o.size_id));if(!p){err('This size was deleted from the shop. To add it again, clear its Item ID and Size ID.');continue}}
+    else if(o.item_id){p=byId.get(o.item_id);if(!p){err('This item was deleted from the shop. To add it again, clear its Item ID.');continue}}
+    if(!o.name){err('Enter the Item name.');continue}
+    if(!p){const m=items.filter(x=>x.name.trim().toLowerCase()===o.name.toLowerCase());if(m.length>1){err(`There are ${m.length} items called "${o.name}". Copy the Item ID from the right one.`);continue}p=m[0]||null}
+    const g=p?p.id:'new:'+o.name.toLowerCase();
+    if(!groups.has(g))groups.set(g,{p,rows:[]});groups.get(g).rows.push(o);
+  }
+  // work out what changed
+  const out=[],show=(k,v)=>v==null||v===''?'empty':k==='category_id'?cats.find(c=>c.id===v)?.name:typeof v==='boolean'?(v?'Yes':'No'):['price','mrp','cost_price'].includes(k)?'₹'+v.toLocaleString('en-IN'):String(v);
+  for(const {p,rows} of groups.values()){
+    const errs=bad.length,lines=[],cur=c=>c.f?p?.extra?.[c.f.id]??null:p?(p[c.k]===''?null:p[c.k]):null;
+    const it={};
+    for(const c of cols.filter(c=>c.lvl==='i')){
+      it[c.k]=cur(c);if(!at[c.k])continue;
+      // the item's details repeat on every row: a change on any one row counts
+      const ch=[...new Set(rows.map(r=>r[c.k]).filter(v=>p?String(v??'')!==String(cur(c)??''):v!=null))];
+      if(ch.length>1){bad.push(`Rows ${rows.map(r=>r.n).join(', ')}: ${c.h} is different on each row of "${rows[0].name}".`);continue}
+      if(ch.length&&!(ch[0]==null&&['name','category_id','is_active'].includes(c.k))){it[c.k]=ch[0];if(p)lines.push(`${c.h}: ${show(c.k,cur(c))} → ${show(c.k,ch[0])}`)}
+    }
+    if(!p&&!it.category_id){bad.push(`Row ${rows[0].n}: choose a Category for the new item "${rows[0].name}".`);continue}
+    const vs=[],taken=new Set();
+    for(const r of rows){
+      const err=m=>bad.push(`Row ${r.n}: ${m}`);
+      if(!r.size){if(r.size_id||['price','quantity','mrp','cost_price','sku','color'].some(k=>r[k]!=null))err('Enter the Size.');continue}
+      const same=v=>key2(v.size,v.color)===key2(r.size,at.color?r.color:v.color);
+      const old=p?.product_variants.find(v=>r.size_id?v.id===r.size_id:same(v));
+      const v=old?{id:old.id,size:old.size,color:old.color,sku:old.sku,price:+old.price,mrp:old.mrp==null?null:+old.mrp,quantity:old.quantity,low_stock_limit:old.low_stock_limit,cost_price:costOf(old)}
+        :{id:null,size:null,color:null,sku:null,price:null,mrp:null,quantity:null,low_stock_limit:2,cost_price:null};
+      const before={...v},d=[];
+      for(const c of cols.filter(c=>c.lvl==='s')){
+        if(!at[c.k])continue;let n=r[c.k];
+        if(n==null&&['price','quantity','low_stock_limit'].includes(c.k))continue; // blank = no change
+        if(c.k==='quantity'&&old&&r.qty_was!=null&&n===r.qty_was)continue;       // not edited: keep sales made since
+        if(String(n??'')!==String(v[c.k]??'')){
+          v[c.k]=n;
+          if(old)d.push(`${c.h} ${show(c.k,before[c.k])} → ${show(c.k,n)}`+(c.k==='quantity'&&r.qty_was!=null&&r.qty_was!==old.quantity?` (it was ${r.qty_was} when you exported)`:''));
+        }
+      }
+      const nm=[v.size,v.color].filter(Boolean).join(' ');
+      if(v.price==null){err(`Enter the Price for size ${nm}.`);continue}
+      if(v.quantity==null){err(`Enter the Quantity for size ${nm} (0 if none).`);continue}
+      if(v.mrp!=null&&v.mrp<v.price){err('MRP cannot be less than the Price.');continue}
+      const id=v.id||key2(v.size,v.color);if(taken.has(id)){err(`${nm} is listed twice for this item.`);continue}taken.add(id);
+      if(!old)lines.push(`New size ${nm}: ${show('price',v.price)}, quantity ${v.quantity}`);
+      else if(d.length)lines.push(`${[before.size,before.color].filter(Boolean).join(' ')}: ${d.join(', ')}`);
+      if(!old||d.length){if(old&&v.quantity===old.quantity)delete v.quantity;vs.push(v)}
+    }
+    if(bad.length>errs)continue;
+    // the same size and colour must not end up twice
+    const fin=new Set();for(const v of [...(p?.product_variants||[]).filter(x=>!vs.some(y=>y.id===x.id)),...vs]){const k=key2(v.size,v.color);if(fin.has(k)){bad.push(`"${it.name}" would have ${[v.size,v.color].filter(Boolean).join(' ')} twice.`);break}fin.add(k)}
+    if(p&&!lines.length)continue;
+    const extra={...(p?.extra||{})};fields.forEach(f=>{const v=it['f'+f.id];if(v==null)delete extra[f.id];else extra[f.id]=v});
+    out.push({p,name:it.name,lines,data:{id:p?.id||null,name:it.name,description:it.description||'',category_id:it.category_id,season:it.season,brand:it.brand,fabric:it.fabric,fit:it.fit,is_active:it.is_active??true,extra,variants:vs}});
+  }
+  // item codes must be unique across the shop
+  const codes=new Map(),changed=new Map(out.flatMap(o=>o.data.variants.map(v=>[v.id||v,v])));
+  const every=[...items.flatMap(p=>p.product_variants).map(v=>changed.get(v.id)||v),...out.flatMap(o=>o.data.variants.filter(v=>!v.id))];
+  every.forEach(v=>{if(!v.sku)return;if(codes.has(v.sku))bad.push(`Item code "${v.sku}" is used more than once.`);codes.set(v.sku,1)});
+  return {out,bad:[...new Set(bad)],ignored};
+}
+const key2=(s,c)=>(String(s??'').trim()+'|'+String(c??'').trim()).toLowerCase();
+$('impBtn').onclick=()=>upgraded?$('impFile').click():toast(NEED);
+$('impFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  toast('Reading '+f.name+'…');
+  try{
+    if(!await load())return;
+    plan=await readExcel(f);
+    const {out,bad,ignored}=plan,add=out.filter(o=>!o.p).length,up=out.length-add,B=$('impBody');
+    B.replaceChildren();
+    if(bad.length)B.append(el('p',{textContent:'Nothing has been saved. Fix these in Excel, save the file and import it again:'}),el('ul',{className:'bad'},...bad.slice(0,40).map(t=>el('li',{textContent:t}))),bad.length>40?el('p',{textContent:`…and ${bad.length-40} more.`}):'');
+    else if(!out.length)B.append(el('p',{textContent:'This file matches your shop. There is nothing to change.'}));
+    else{
+      B.append(el('p',{textContent:`Check the changes, then press Import. ${[up&&`${up} item${up>1?'s':''} will change`,add&&`${add} new item${add>1?'s':''} will be added`].filter(Boolean).join(' and ')}.`}));
+      if(add)B.append(el('p',{className:'note',textContent:'New items have no photo yet. Add one with Edit after importing.'}));
+      out.slice(0,200).forEach(o=>B.append(el('div',{className:'chg'},el('strong',{textContent:o.name}),el('small',{textContent:o.p?'Change':'New item'}),el('ul',{},...o.lines.map(t=>el('li',{textContent:t}))))));
+      if(out.length>200)B.append(el('p',{textContent:`…and ${out.length-200} more items.`}));
+    }
+    if(ignored.length)B.append(el('p',{className:'note',textContent:`Columns not used: ${ignored.join(', ')}. To use one, add it in Data fields first, then import again.`}));
+    $('impGo').hidden=!!bad.length||!out.length;$('impGo').textContent=`Import ${out.length} item${out.length===1?'':'s'}`;
+    showErr('impErr');$('toast').hidden=true;view('imp');
+  }catch(x){toast(plain(x))}
+};
+$('impCancel').onclick=()=>{plan=null;view('list')};
+$('impGo').onclick=()=>busy($('impGo'),async()=>{
+  try{
+    const n=await run(db.rpc('import_products',{list:plan.out.map(o=>o.data)}));
+    plan=null;view('list');await load();toast(`${n} item${n===1?'':'s'} imported.`);
+  }catch(x){showErr('impErr','Nothing was saved. '+plain(x))}
+});
+
+/* ---------- live updates from other phones and computers ---------- */
+let channel,liveTimer;
+function liveReload(){
+  clearTimeout(liveTimer);
+  liveTimer=setTimeout(()=>{
+    // wait while something is being typed or edited, so it is not lost
+    if($('list').hidden||$('rows').querySelector('.v .btn.main')||$('rows').contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return liveReload();
+    load();
+  },700);
+}
+function startLive(){
+  stopLive();if(!upgraded)return;
+  channel=db.channel('admin').on('postgres_changes',{event:'UPDATE',schema:'public',table:'live_updates'},liveReload)
+    .subscribe(st=>{const on=st==='SUBSCRIBED';$('live').classList.toggle('on',on);$('live').title=on?'Live: changes from other devices appear here':'Not live';if(on)liveReload()});
+}
+function stopLive(){clearTimeout(liveTimer);if(channel)db.removeChannel(channel);channel=null;$('live').classList.remove('on')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)liveReload()});
 
 /* ---------- start ---------- */
 (async()=>{
