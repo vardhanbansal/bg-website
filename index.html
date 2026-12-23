@@ -523,10 +523,11 @@
       if(!r.ok)throw new Error('Database answered '+r.status);
       return r.json();
     };
+    const products=x=>get('products?select=id,name,description,season,brand,fabric,fit,image_urls'+x+',categories(name,slug),product_variants(size,color,price,mrp,availability,sort_order)&is_active=eq.true&order=created_at.desc');
     try{
       const data=await Promise.all([
         get('categories?select=name,slug&order=sort_order,id'),
-        get('products?select=id,name,description,season,brand,fabric,fit,image_urls,extra_public,categories(name,slug),product_variants(size,color,price,mrp,availability,sort_order)&is_active=eq.true&order=created_at.desc')
+        products(',extra_public').catch(()=>products('')) // still works if the fields update has not been run
       ]);
       const now=JSON.stringify(data);
       if(now!==last){ // redraw only when something changed
