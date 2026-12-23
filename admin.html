@@ -131,7 +131,6 @@
     <div class="more">
       <button class="btn" id="exp">Export to Excel</button>
       <button class="btn" id="impBtn">Import from Excel</button>
-      <button class="btn" id="fieldsBtn">Data fields</button>
       <input type="file" id="impFile" accept=".xlsx" hidden>
     </div>
     <p class="sum"><span id="live" title="Not live"></span><span id="sum" role="status"></span></p>
@@ -141,6 +140,10 @@
   <main class="wrap" id="edit" hidden>
     <form class="form" id="form" novalidate>
       <h2 id="formTitle"></h2>
+      <div class="note" id="many">
+        <strong>Adding many items?</strong> Use Excel instead: download the blank sheet, fill one row for each size, then import it.
+        <div class="p-btns" style="flex-wrap:wrap"><button type="button" class="btn" id="blank">Download blank sheet</button><button type="button" class="btn" id="impNew">Import from Excel</button></div>
+      </div>
       <div class="g">
         <label class="full">Name<input name="name" maxlength="120"></label>
         <label class="full">Description<textarea name="description" maxlength="600"></textarea></label>
@@ -151,7 +154,10 @@
         <label>Fit<input name="fit" list="fits" placeholder="Regular"></label>
         <label>Brand <span class="hint">(optional)</span><input name="brand"></label>
       </div>
-      <div class="g" id="extra" style="margin-top:.9rem"></div>
+      <h3>More details</h3>
+      <div class="g" id="extra"></div>
+      <p class="hint" id="noExtra">Need another detail, such as Sleeve or Occasion? Add a field for it. It will then appear on every item.</p>
+      <button type="button" class="btn" id="fieldsBtn" style="margin-top:.7rem">+ Add or change fields</button>
       <datalist id="fits"><option>Slim</option><option>Regular</option><option>Baggy</option></datalist>
 
       <h3>Photos</h3>
@@ -177,7 +183,7 @@
   <main class="wrap" id="fields" hidden>
     <div class="form">
       <h2>Data fields</h2>
-      <p class="hint">Add your own details for each item, such as Sleeve or Occasion. They appear in the item form and in Excel.</p>
+      <p class="hint">Add your own details, such as Sleeve or Occasion. A field appears on every item and in Excel. You fill in its value on each item.</p>
       <div class="fields" id="fieldRows" style="margin-top:.8rem"></div>
       <form id="fieldForm" novalidate>
         <h3 id="fieldTitle">Add a field</h3>
@@ -188,7 +194,7 @@
         </div>
         <label class="check" style="margin-top:.6rem"><input type="checkbox" name="show_on_site" checked> Customers can see this on the website</label>
         <p class="err" id="fieldErr" role="alert" hidden></p>
-        <div class="bar"><button class="btn main" id="fieldSave">Add field</button><button type="button" class="btn" id="fieldCancel" hidden>Cancel</button><button type="button" class="btn" id="fieldsBack">Back to items</button></div>
+        <div class="bar"><button class="btn main" id="fieldSave">Add field</button><button type="button" class="btn" id="fieldCancel" hidden>Cancel</button><button type="button" class="btn" id="fieldsBack">Back to item</button></div>
       </form>
       <p class="hint" style="margin-top:1.2rem">Always included: name, description, category, season, fabric, fit, brand, size, colour, price, MRP, cost price, quantity, low stock and item code.</p>
     </div>
@@ -359,19 +365,23 @@ function fillCats(sel){
   F.category_id.value=sel??cats[0]?.id??'new';$('newCatRow').hidden=F.category_id.value!=='new';
 }
 F.category_id.onchange=()=>$('newCatRow').hidden=F.category_id.value!=='new';
-function openForm(p){
-  editing=p||null;$('form').reset();showErr('formErr');
-  $('formTitle').textContent=p?'Edit item':'Add item';$('del').hidden=!p;
-  fillCats(p?.category_id);
-  ['name','description','season','fabric','fit','brand'].forEach(k=>F[k].value=p?.[k]||'');
+function drawExtra(values={}){
   $('extra').replaceChildren(...fields.map(f=>{
-    const v=p?.extra?.[f.id]??'';let i;
+    const v=values[f.id]??'';let i;
     if(f.kind==='choice'){
       const o=[...f.options];if(v!==''&&!o.includes(String(v)))o.push(String(v));
       i=el('select',{},el('option',{value:'',textContent:'–'}),...o.map(x=>el('option',{value:x,textContent:x})));
     }else i=el('input',f.kind==='number'?{type:'number',step:'any'}:{maxLength:200});
     i.value=v;i.dataset.field=f.id;return label(f.name,i);
   }));
+  $('noExtra').hidden=!!fields.length;
+}
+function openForm(p){
+  editing=p||null;$('form').reset();showErr('formErr');
+  $('formTitle').textContent=p?'Edit item':'Add item';$('del').hidden=!p;$('many').hidden=!!p;
+  fillCats(p?.category_id);
+  ['name','description','season','fabric','fit','brand'].forEach(k=>F[k].value=p?.[k]||'');
+  drawExtra(p?.extra);
   F.is_active.checked=p?p.is_active:true;
   photos.forEach(x=>x.file&&URL.revokeObjectURL(x.url));
   photos=(p?.image_urls||[]).map(url=>({url}));drawPhotos();
@@ -454,7 +464,7 @@ $('form').onsubmit=e=>{
     $('save').textContent='Saving…';
     try{
       if(!F.name.value.trim())throw new Error('Enter the item name.');
-      const variants=readSizes(),extra={...(editing?.extra||{})};
+      const variants=readSizes(),extra={};
       $('extra').querySelectorAll('[data-field]').forEach(i=>{
         if(i.validity.badInput)throw new Error(fields.find(f=>f.id==i.dataset.field).name+': use numbers only.');
         const v=i.value.trim();if(v==='')delete extra[i.dataset.field];else extra[i.dataset.field]=i.type==='number'?+v:v;
@@ -509,8 +519,13 @@ function drawFields(){
   }));
   if(!fields.length)$('fieldRows').append(el('p',{className:'hint',textContent:'You have not added any fields yet.'}));
 }
-$('fieldsBtn').onclick=()=>{if(!upgraded)return toast(NEED);resetField();drawFields();view('fields')};
-$('fieldsBack').onclick=()=>{draw();view('list')};$('fieldCancel').onclick=()=>resetField();
+let typed={},wasDirty=false;
+$('fieldsBtn').onclick=()=>{
+  if(!upgraded)return toast(NEED);
+  wasDirty=dirty;typed={};$('extra').querySelectorAll('[data-field]').forEach(i=>typed[i.dataset.field]=i.value);
+  resetField();drawFields();view('fields');dirty=wasDirty;
+};
+$('fieldsBack').onclick=()=>{drawExtra(typed);view('edit');dirty=wasDirty;$('fieldsBtn').scrollIntoView({block:'center'})};$('fieldCancel').onclick=()=>resetField();
 $('fieldForm').onsubmit=e=>{
   e.preventDefault();showErr('fieldErr');
   busy($('fieldSave'),async()=>{
@@ -549,12 +564,11 @@ function excel(){
     document.head.append(s);
   });
 }
-$('exp').onclick=()=>busy($('exp'),async()=>{
-  try{
-    const X=await excel();if(!await load())return;
-    const wb=new X.Workbook(),ws=wb.addWorksheet('Stock',{views:[{state:'frozen',xSplit:1,ySplit:1}]}),cols=allCols();
+async function makeExcel(list,file){
+    const X=await excel(),blank=!list.length;
+    const wb=new X.Workbook(),ws=wb.addWorksheet('Stock',{views:[{state:'frozen',xSplit:1,ySplit:1}]}),cols=allCols().filter(c=>!blank||c.lvl!=='x');
     ws.columns=cols.map(c=>({header:c.h,key:c.k,width:c.w,style:{numFmt:c.t==='int'?'0':c.t==='num'?'#,##0.##':c.f?.kind==='number'?'General':'@'}}));
-    items.forEach(p=>(p.product_variants.length?p.product_variants:[null]).forEach(v=>{
+    list.forEach(p=>(p.product_variants.length?p.product_variants:[null]).forEach(v=>{
       const row={name:p.name,category_id:catName(p),season:p.season||'All year',fabric:p.fabric,fit:p.fit,brand:p.brand,description:p.description,
         is_active:p.is_active?'Yes':'No',item_id:p.id,photos:p.image_urls.join(' ')};
       fields.forEach(f=>row['f'+f.id]=p.extra?.[f.id]??null);
@@ -564,24 +578,31 @@ $('exp').onclick=()=>busy($('exp'),async()=>{
     }));
     ws.getRow(1).eachCell((c,n)=>{c.numFmt='@';c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:cols[n-1].lvl==='x'?'FF8A8178':'FF141414'}}});
     ws.autoFilter={from:{row:1,column:1},to:{row:1,column:cols.length}};
-    const end=ws.rowCount+300,list=(k,o)=>{
+    const end=ws.rowCount+300,choices=(k,o)=>{
       const f='"'+o.join(',')+'"',n=cols.findIndex(c=>c.k===k)+1;
       if(f.length>255||o.some(x=>/[",]/.test(x)))return; // Excel's limit for a dropdown
       const L=ws.getColumn(n).letter;ws.dataValidations.add(`${L}2:${L}${end}`,{type:'list',allowBlank:true,formulae:[f],showErrorMessage:true,error:'Choose from the list'});
     };
-    list('category_id',cats.map(c=>c.name));list('season',['All year','Summer','Winter']);list('is_active',['Yes','No']);
-    fields.filter(f=>f.kind==='choice').forEach(f=>list('f'+f.id,f.options));
+    choices('category_id',cats.map(c=>c.name));choices('season',['All year','Summer','Winter']);choices('is_active',['Yes','No']);
+    fields.filter(f=>f.kind==='choice').forEach(f=>choices('f'+f.id,f.options));
     const h=wb.addWorksheet('How to use');h.getColumn(1).width=100;
+    (blank?['Fill one row for each size of an item in the Stock sheet.','Every row needs Item, Size, Quantity and Price. The first row of each new item also needs a Category.',
+     'For more sizes of the same item, repeat the same Item name with a new Size.','If the Item name is already in your shop, the sizes are added to that item.',
+     'Everything else is optional. Leave On website empty to show the item, or choose No to hide it.','Photos are added in the admin page after importing.',
+     'When done, open the admin page and use Import from Excel. You will see every item before it is saved.']:
     ['Each row is one size of an item.','To update stock or prices, change the numbers in the Stock sheet and save.',
      'To add a size to an item, add a row with the same Item name and a new Size.','To add a new item, add a row with a new Item name, Category, Size, Price and Quantity.',
      'Leave the grey columns at the end alone. They match rows to your items. Keep them empty in new rows.',
      'Deleting a row does not delete anything. Delete items in the admin page.','Photos are added in the admin page, not here.',
-     'When done, open the admin page and use Import from Excel. You will see every change before it is saved.'].forEach(t=>h.addRow([t]));
+     'When done, open the admin page and use Import from Excel. You will see every change before it is saved.']).forEach(t=>h.addRow([t]));
     const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-    el('a',{href:url,download:`bansal-garments-${new Date().toLocaleDateString('en-CA')}.xlsx`}).click();
+    el('a',{href:url,download:file}).click();
     setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Excel file downloaded.');
-  }catch(x){toast(plain(x))}
+}
+$('exp').onclick=()=>busy($('exp'),async()=>{
+  try{if(await load())await makeExcel(items,`bansal-garments-${new Date().toLocaleDateString('en-CA')}.xlsx`)}catch(x){toast(plain(x))}
 });
+$('blank').onclick=()=>busy($('blank'),async()=>{try{await makeExcel([],'bansal-garments-new-items.xlsx')}catch(x){toast(plain(x))}});
 
 function cellText(c){ // what the person sees in a cell, as text, number or date
   let v=c.value;
@@ -696,6 +717,7 @@ async function readExcel(file){
   return {out,bad:[...new Set(bad)],ignored};
 }
 const key2=(s,c)=>(String(s??'').trim()+'|'+String(c??'').trim()).toLowerCase();
+$('impNew').onclick=()=>{if(!dirty||confirm('Leave without saving this item?'))$('impBtn').click()};
 $('impBtn').onclick=()=>upgraded?$('impFile').click():toast(NEED);
 $('impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -713,7 +735,7 @@ $('impFile').onchange=async e=>{
       out.slice(0,200).forEach(o=>B.append(el('div',{className:'chg'},el('strong',{textContent:o.name}),el('small',{textContent:o.p?'Change':'New item'}),el('ul',{},...o.lines.map(t=>el('li',{textContent:t}))))));
       if(out.length>200)B.append(el('p',{textContent:`…and ${out.length-200} more items.`}));
     }
-    if(ignored.length)B.append(el('p',{className:'note',textContent:`Columns not used: ${ignored.join(', ')}. To use one, add it in Data fields first, then import again.`}));
+    if(ignored.length)B.append(el('p',{className:'note',textContent:`Columns not used: ${ignored.join(', ')}. To use one, add it as a field first (Edit any item, then Add or change fields), then import again.`}));
     $('impGo').hidden=!!bad.length||!out.length;$('impGo').textContent=`Import ${out.length} item${out.length===1?'':'s'}`;
     showErr('impErr');$('toast').hidden=true;view('imp');
   }catch(x){toast(plain(x))}
