@@ -1,20 +1,22 @@
-// Database: SQLite, stored in data/shop.db.
+// Database: Turso (hosted SQLite) when TURSO_DATABASE_URL is set, otherwise the file data/shop.db.
 // Conventions: ids are TEXT, times are unix seconds (UTC), money is INTEGER paise (Rs 1 = 100).
-import { DatabaseSync } from 'node:sqlite';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
+import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { seed, seedTypes } from './seed.js';
 
-export const ROOT = path.resolve(import.meta.dirname, '..');
-export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
-export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const remote = process.env.TURSO_DATABASE_URL;
+function localUrl() {
+  const dir = path.resolve(process.env.DATA_DIR || 'data');
+  fs.mkdirSync(dir, { recursive: true });
+  return pathToFileURL(path.join(dir, 'shop.db')).href.replace('file:///', 'file:');
+}
+const client = createClient({ url: remote || localUrl(), authToken: process.env.TURSO_AUTH_TOKEN, intMode: 'number' });
 
-export const db = new DatabaseSync(path.join(DATA_DIR, 'shop.db'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-
-db.exec(`
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS admins (
   id TEXT NOT NULL PRIMARY KEY,
   created INTEGER NOT NULL DEFAULT (unixepoch()),
@@ -200,39 +202,64 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires INTEGER NOT NULL,
   CHECK ((customer_id IS NULL) <> (admin_id IS NULL))
 );
-`);
+CREATE TABLE IF NOT EXISTS uploads (
+  name TEXT NOT NULL PRIMARY KEY,
+  created INTEGER NOT NULL DEFAULT (unixepoch()),
+  type TEXT NOT NULL,
+  data BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT NOT NULL PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  until INTEGER NOT NULL
+);
+`;
+const VERSION = '2'; // raise this whenever SCHEMA changes
 
-// Databases made before item types existed
-if (!db.prepare('PRAGMA table_info(products)').all().some(c => c.name === 'subcategory_id')) {
-  db.exec('ALTER TABLE products ADD COLUMN subcategory_id TEXT REFERENCES subcategories(id) ON DELETE SET NULL');
-}
+// Inside tx() every query joins the open transaction by itself.
+const current = new AsyncLocalStorage();
 
-const cache = new Map();
-const stmt = sql => {
-  let s = cache.get(sql);
-  if (!s) cache.set(sql, s = db.prepare(sql));
-  return s;
+// A local file allows one writer, so local work queues up. Turso does this on its side.
+let queue = Promise.resolve();
+const inLine = fn => {
+  if (remote) return fn();
+  const p = queue.then(fn);
+  queue = p.catch(() => {});
+  return p;
 };
-export const all = (sql, ...p) => stmt(sql).all(...p);
-export const get = (sql, ...p) => stmt(sql).get(...p);
-export const run = (sql, ...p) => stmt(sql).run(...p);
+async function query(sql, args) {
+  const t = current.getStore();
+  return t ? t.on.execute({ sql, args }) : inLine(() => client.execute({ sql, args }));
+}
+const plain = r => r.rows.map(row => Object.fromEntries(r.columns.map((c, i) => [c, row[i]])));
+export const all = async (sql, ...args) => plain(await query(sql, args));
+export const get = async (sql, ...args) => plain(await query(sql, args))[0];
+export const run = async (sql, ...args) => ({ changes: (await query(sql, args)).rowsAffected });
+
+export async function tx(fn) {
+  if (current.getStore()) return fn();
+  const after = [];
+  const out = await inLine(async () => {
+    const on = await client.transaction('write');
+    try {
+      const v = await current.run({ on, after }, fn);
+      await on.commit();
+      return v;
+    } finally { on.close(); } // rolls back if it was not committed
+  });
+  for (const f of after) await f();
+  return out;
+}
+// Slow side effects such as email wait until the transaction is saved.
+export async function afterCommit(fn) {
+  const t = current.getStore();
+  if (t) t.after.push(fn); else await fn();
+}
 
 export const newId = (prefix = '') => prefix + randomBytes(8).toString('hex');
 export const now = () => Math.floor(Date.now() / 1000);
 
-export function tx(fn) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const out = fn();
-    db.exec('COMMIT');
-    return out;
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
-}
-
-export const setting = key => get('SELECT value FROM settings WHERE key = ?', key)?.value ?? '';
+export const setting = async key => (await get('SELECT value FROM settings WHERE key = ?', key))?.value ?? '';
 export const setSetting = (key, value) =>
   run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, String(value));
 
@@ -240,15 +267,31 @@ export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-seed({ get, run, tx, newId });
-seedTypes({ get, run, tx });
+// Creates or upgrades the tables, once per version. Runs before the first request.
+let ready;
+export const init = () => ready ??= (async () => {
+  const v = await setting('schema_version').catch(() => '');
+  if (v === VERSION) return;
+  await client.executeMultiple(SCHEMA);
+  if (!(await all("SELECT name FROM pragma_table_info('products')")).some(c => c.name === 'subcategory_id')) {
+    await run('ALTER TABLE products ADD COLUMN subcategory_id TEXT REFERENCES subcategories(id) ON DELETE SET NULL');
+  }
+  await seed({ get, run, tx, newId });
+  await seedTypes({ get, run, tx });
+  await setSetting('schema_version', VERSION);
+})().catch(e => { ready = undefined; throw e; });
 
-// Daily copy of the database, one file per weekday, kept beside it in data/backups.
-export function backup() {
-  const dir = path.join(DATA_DIR, 'backups'), file = path.join(dir, `shop-${new Date().getUTCDay()}.db`);
-  fs.mkdirSync(dir, { recursive: true });
-  if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 2 * 86400_000) return;
-  fs.rmSync(file + '.tmp', { force: true });
-  db.prepare('VACUUM INTO ?').run(file + '.tmp');
-  fs.renameSync(file + '.tmp', file);
+// Daily clean-up. Running it also keeps the free database from being archived as unused.
+export async function tidy() {
+  await init();
+  await run('DELETE FROM sessions WHERE expires < unixepoch()');
+  await run('DELETE FROM otp_codes WHERE created < unixepoch() - 86400');
+  await run('DELETE FROM rate_limits WHERE until < unixepoch()');
+  // Guests whose session ended and who left nothing behind
+  await run(`DELETE FROM customers WHERE verified = 0 AND created < unixepoch() - 5184000 AND id NOT IN (SELECT customer_id FROM support_tickets)
+    AND id NOT IN (SELECT customer_id FROM sessions WHERE customer_id IS NOT NULL)`);
+  // Photos that were uploaded but never saved with an item
+  await run(`DELETE FROM uploads WHERE created < unixepoch() - 86400 AND '/uploads/' || name NOT IN (SELECT path FROM product_images)
+    AND '/uploads/' || name NOT IN (SELECT cover FROM categories WHERE cover IS NOT NULL)`);
+  await setSetting('last_tidy', now());
 }

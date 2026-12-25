@@ -7,6 +7,7 @@ export const production = process.env.NODE_ENV === 'production';
 const transport = mailReady && nodemailer.createTransport({
   host: SMTP_HOST, port: Number(SMTP_PORT), secure: Number(SMTP_PORT) === 465,
   auth: { user: SMTP_USER, pass: SMTP_PASS },
+  connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000,
 });
 
 const send = (to, subject, text) =>
@@ -21,7 +22,7 @@ export async function sendCode(email, code) {
 }
 
 // Alerts must never break the action that caused them.
-export function sendNotice(to, subject, text) {
+export async function sendNotice(to, subject, text) {
   if (!to || !mailReady) return;
-  send(to, subject, text).catch(e => console.error('Email failed:', e.message));
+  await send(to, subject, text).catch(e => console.error('Email failed:', e.message));
 }

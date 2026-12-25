@@ -222,7 +222,7 @@ const pages = {
   },
 
   async database(id) {
-    if (!id) return html`${head('Database', findBox)}<p class="muted" style="margin-bottom:12px">Every table behind the shop. This view is read only.</p>${table(['Table', '#Rows'], (await load('/database')).map(t => html`<tr><td><a href="#/database/${t.name}">${t.name}</a></td><td class="num">${t.rows}</td></tr>`), '')}`;
+    if (!id) return html`${head('Database', html`${findBox}<a class="btn" href="/admin/api/backup" download>Download backup</a>`)}<p class="muted" style="margin-bottom:12px">Every table behind the shop. This view is read only. The backup holds customers, orders, items and stock, but not photos or passwords. Download one often and keep it private.</p>${table(['Table', '#Rows'], (await load('/database')).map(t => html`<tr><td><a href="#/database/${t.name}">${t.name}</a></td><td class="num">${t.rows}</td></tr>`), '')}`;
     const t = await load('/database/' + id), yes = v => v ? 'Yes' : 'No';
     return html`${head(t.name, html`<a class="btn" href="#/database">All tables</a>`)}<h2>Structure</h2><div class="db">${table(['Table', '#', 'Column', 'Type', 'Nullable', 'Default', 'Primary key', 'References', 'Index'], t.columns.map(c => html`<tr><td>${t.name}</td><td>${c.n}</td><td>${c.name}</td><td>${c.type}</td><td>${yes(c.nullable)}</td><td>${c.default}</td><td>${yes(c.pk)}</td><td>${c.references}</td><td>${c.index}</td></tr>`), '')}</div>
       <h2>Latest rows</h2><div class="db">${table(t.columns.map(c => c.name), t.rows.map(r => html`<tr>${t.columns.map(c => html`<td title="${r[c.name]}">${r[c.name]}</td>`)}</tr>`), 'This table is empty.')}</div>`;
@@ -290,7 +290,7 @@ async function start() {
   me = s.admin;
   if (me) return frame();
   app.innerHTML = str(html`<form class="auth stack"><img src="/images/logo-dark.png" alt="Bansal Garments"><h1>${s.setup ? 'Create the first admin' : 'Admin login'}</h1>
-    ${s.setup && html`<p class="muted">The setup code is printed in the window where the server is running.</p>${f('code', 'Setup code')}${f('name', 'Full name')}${f('email', 'Email', '', { type: 'email' })}`}
+    ${s.setup && html`<p class="muted">On your computer, the setup code is printed in the window where the server is running.</p>${f('code', 'Setup code')}${f('name', 'Full name')}${f('email', 'Email', '', { type: 'email' })}`}
     ${f('id', 'Admin ID', '', { ac: 'username' })}${f('password', s.setup ? 'Password (10 characters or more)' : 'Password', '', { type: 'password', ac: s.setup ? 'new-password' : 'current-password' })}<p class="error" role="alert"></p><button class="btn dark">${s.setup ? 'Create admin' : 'Log in'}</button></form>`);
   $('form', app).onsubmit = e => submit(e, async form => { await api('POST', s.setup ? '/setup' : '/login', values(form)); await start(); });
 }

@@ -21,14 +21,22 @@ Copy `.env.example` to `.env` and fill in the SMTP lines. Until then the codes a
 ## Where things are
 | Path | What |
 |---|---|
-| `data/shop.db` | The database (SQLite). Back this up, along with `data/uploads`. |
-| `data/uploads/` | Photos added in the admin portal |
-| `src/db.js` | All table definitions |
+| `data/shop.db` | The test database on your own computer. The online shop uses its own database on Turso. |
+| `src/db.js` | All table definitions. Raise `VERSION` after changing them. |
+| `netlify/functions/` | Runs the shop on Netlify, plus a daily clean-up |
 | `src/store.js`, `src/views.js` | Website pages |
 | `src/admin.js`, `public/admin/` | Admin portal |
 | `index.html` | The old one-page website, still used by the live Vercel site. The new server does not use it. |
 
-## Going live
-The database is a file, so the host must run Node.js all the time and have a permanent disk. **Vercel does not**, so data would be lost there. On the live server set `NODE_ENV=production`, `SITE_URL`, `TRUST_PROXY=1` (if behind a proxy), `DATA_DIR` and the SMTP settings in `.env`, and use https.
+## Online
+Netlify runs the shop from the `shop-app` branch, and Turso holds the database and photos. These settings are entered in Netlify under Project configuration > Environment variables. Redeploy after changing them, and never put them in this repository.
+
+| Setting | What |
+|---|---|
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | From the Turso dashboard |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Email account that sends the codes |
+| `SETUP_CODE` | Needed once, to create the first admin |
+
+Orders stay closed until an admin confirms the sample prices. Download a backup from Database in the admin portal regularly.
 
 Clothing photos are from [Unsplash](https://unsplash.com).

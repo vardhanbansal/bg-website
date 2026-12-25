@@ -51,24 +51,30 @@ const SETTINGS = {
 };
 const img = f => `/images/${f}.jpg`;
 
-export function seed({ get, run, tx, newId }) {
-  if (get("SELECT 1 FROM settings WHERE key = 'seeded'")) return;
-  tx(() => {
-    SECTIONS.forEach(([id, name], i) => run('INSERT INTO site_sections (id, name, position) VALUES (?, ?, ?)', id, name, i));
-    for (const [k, v] of Object.entries(SETTINGS)) run('INSERT INTO settings (key, value) VALUES (?, ?)', k, v);
-    CATEGORIES.forEach(([id, name, cover], i) =>
-      run('INSERT INTO categories (id, name, position, cover) VALUES (?, ?, ?, ?)', id, name, i + 1, img(cover)));
+// Insert many rows with one statement.
+const insert = (run, table, cols, rows) => {
+  const one = '(' + cols.map(() => '?').join(', ') + ')';
+  return run(`INSERT INTO ${table} (${cols.join(', ')}) VALUES ${rows.map(() => one).join(', ')}`, ...rows.flat());
+};
+
+export async function seed({ get, run, tx, newId }) {
+  await tx(async () => {
+    if (await get("SELECT 1 FROM settings WHERE key = 'seeded'")) return;
+    await insert(run, 'site_sections', ['id', 'name', 'position'], SECTIONS.map(([id, name], i) => [id, name, i]));
+    await insert(run, 'settings', ['key', 'value'], [...Object.entries(SETTINGS), ['seeded', '1']]);
+    await insert(run, 'categories', ['id', 'name', 'position', 'cover'], CATEGORIES.map(([id, name, cover], i) => [id, name, i + 1, img(cover)]));
+    const products = [], images = [], variants = [];
     PRODUCTS.forEach(([cat, name, desc, rupees, photo, sizes], n) => {
       const id = newId('p_');
-      run('INSERT INTO products (id, category_id, name, description, price) VALUES (?, ?, ?, ?, ?)', id, cat, name, desc, rupees * 100);
-      run('INSERT INTO product_images (id, product_id, path) VALUES (?, ?, ?)', newId('i_'), id, img(photo));
-      (sizes || CATEGORIES.find(c => c[0] === cat)[3]).forEach((size, i) => {
-        const sku = `BG-${String(n + 1).padStart(3, '0')}-${size}`;
-        run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, size, 'As shown', i);
-        run('INSERT INTO inventory (sku, stock) VALUES (?, 10)', sku);
-      });
+      products.push([id, cat, name, desc, rupees * 100]);
+      images.push([newId('i_'), id, img(photo)]);
+      (sizes || CATEGORIES.find(c => c[0] === cat)[3]).forEach((size, i) =>
+        variants.push([`BG-${String(n + 1).padStart(3, '0')}-${size}`, id, size, 'As shown', i]));
     });
-    run("INSERT INTO settings (key, value) VALUES ('seeded', '1')");
+    await insert(run, 'products', ['id', 'category_id', 'name', 'description', 'price'], products);
+    await insert(run, 'product_images', ['id', 'product_id', 'path'], images);
+    await insert(run, 'variants', ['sku', 'product_id', 'size', 'color', 'position'], variants);
+    await insert(run, 'inventory', ['sku', 'stock'], variants.map(v => [v[0], 10]));
   });
 }
 
@@ -80,17 +86,15 @@ const TYPES = {
   'kids-winter': { Cardigans: ["Kids' Cardigans"], 'Sweaters & Hoodies': ['Sweaters & Hoodies'], Jackets: ["Kids' Denim Jackets", 'Warm Shirts & Jackets'] },
   jackets: { 'Leather Jackets': ['Leather Jackets'], 'Denim Jackets': ['Denim Jackets'], 'Bomber Jackets': ['Bomber Jackets'], 'Winter Jackets': ["Women's Jackets", "Men's Winter Jackets"] },
 };
-export function seedTypes({ get, run, tx }) {
-  if (get("SELECT 1 FROM settings WHERE key = 'types_seeded'")) return;
-  tx(() => {
+export async function seedTypes({ get, run, tx }) {
+  await tx(async () => {
+    if (await get("SELECT 1 FROM settings WHERE key = 'types_seeded'")) return;
     for (const [cat, types] of Object.entries(TYPES)) {
-      if (!get('SELECT 1 FROM categories WHERE id = ?', cat)) continue;
-      Object.entries(types).forEach(([name, items], i) => {
-        const id = cat + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        run('INSERT INTO subcategories (id, category_id, name, position) VALUES (?, ?, ?, ?)', id, cat, name, i + 1);
-        for (const item of items) run('UPDATE products SET subcategory_id = ? WHERE category_id = ? AND name = ? AND subcategory_id IS NULL', id, cat, item);
-      });
+      if (!await get('SELECT 1 FROM categories WHERE id = ?', cat)) continue;
+      const rows = Object.entries(types).map(([name, items], i) => ({ id: cat + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, items, i: i + 1 }));
+      await insert(run, 'subcategories', ['id', 'category_id', 'name', 'position'], rows.map(r => [r.id, cat, r.name, r.i]));
+      for (const r of rows) await run(`UPDATE products SET subcategory_id = ? WHERE category_id = ? AND subcategory_id IS NULL AND name IN (${r.items.map(() => '?').join(', ')})`, r.id, cat, ...r.items);
     }
-    run("INSERT INTO settings (key, value) VALUES ('types_seeded', '1')");
+    await run("INSERT INTO settings (key, value) VALUES ('types_seeded', '1')");
   });
 }
