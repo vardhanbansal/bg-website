@@ -7,7 +7,7 @@ if (fs.existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, 
 
 // Loaded after .env so every module sees the settings.
 const { default: express } = await import('express');
-const { UPLOAD_DIR, HttpError, run } = await import('./src/db.js');
+const { UPLOAD_DIR, HttpError, run, get, backup } = await import('./src/db.js');
 const { store, messagePage } = await import('./src/store.js');
 const { admin, printSetupCode } = await import('./src/admin.js');
 const { mailReady, production } = await import('./src/mailer.js');
@@ -15,6 +15,15 @@ const { mailReady, production } = await import('./src/mailer.js');
 const app = express();
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+
+// Hosts behind Cloudflare put the visitor's real address in a header of their own.
+const ipHeader = process.env.CLIENT_IP_HEADER;
+if (ipHeader) app.use((req, _res, next) => {
+  const ip = req.get(ipHeader);
+  if (ip) Object.defineProperty(req, 'ip', { value: ip });
+  next();
+});
+app.get('/healthz', (_req, res) => { get('SELECT 1'); res.send('ok'); });
 
 app.use((_req, res, next) => {
   res.set({
@@ -51,7 +60,10 @@ app.use((err, req, res, _next) => {
   try { messagePage(req, res, status === 404 ? 'Page not found' : 'Sorry', text); } catch { res.type('text').send(text); }
 });
 
+const tryBackup = () => { try { backup(); } catch (e) { console.error('Backup failed:', e.message); } };
+tryBackup();
 setInterval(() => {
+  tryBackup();
   run('DELETE FROM sessions WHERE expires < unixepoch()');
   // Guests whose session ended and who left nothing behind
   run(`DELETE FROM customers WHERE verified = 0 AND created < unixepoch() - 5184000 AND id NOT IN (SELECT customer_id FROM support_tickets)

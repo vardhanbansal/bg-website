@@ -1,7 +1,7 @@
 import { html, raw, rupees, date } from './html.js';
 import { salePrice } from './shop.js';
 
-export const SITE = (process.env.SITE_URL || 'https://bansalgarments.vercel.app').replace(/\/$/, '');
+export const SITE = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://bansalgarments.vercel.app').replace(/\/$/, '');
 const icon = d => raw(`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
 const I = {
   search: icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>'),

@@ -1,0 +1,32 @@
+# Render Blueprint: one always-on web service with a permanent disk for the database and photos.
+services:
+  - type: web
+    name: bansal-garments
+    runtime: node
+    region: singapore # closest to India; cannot be changed later
+    plan: 0.5c-512mb
+    branch: shop-app
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: shop-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

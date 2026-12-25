@@ -228,3 +228,13 @@ export class HttpError extends Error {
 }
 
 seed({ get, run, tx, newId });
+
+// Daily copy of the database, one file per weekday, kept beside it in data/backups.
+export function backup() {
+  const dir = path.join(DATA_DIR, 'backups'), file = path.join(dir, `shop-${new Date().getUTCDay()}.db`);
+  fs.mkdirSync(dir, { recursive: true });
+  if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 2 * 86400_000) return;
+  fs.rmSync(file + '.tmp', { force: true });
+  db.prepare('VACUUM INTO ?').run(file + '.tmp');
+  fs.renameSync(file + '.tmp', file);
+}

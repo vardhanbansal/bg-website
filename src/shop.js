@@ -1,7 +1,7 @@
 // Shared shop rules: product queries, discounts, stock, orders.
 import { randomInt } from 'node:crypto';
 import { all, get, run, tx, newId, now, setting, HttpError } from './db.js';
-import { sendNotice } from './mailer.js';
+import { sendNotice, production } from './mailer.js';
 
 export const STATUSES = ['Received', 'Ready to Ship', 'Shipped', 'On Transit', 'Delivered', 'Cancelled'];
 
@@ -92,7 +92,11 @@ export function putInCart(customerId, sku, qty, { add = false } = {}) {
 }
 
 /* ---- orders ---- */
+// On the live site nobody can order, and Google is kept out, until an admin confirms the sample prices.
+export const notOpenYet = () => production && setting('sample_data') === '1';
+
 export function placeOrder(user, addr, seenTotal) {
+  if (notOpenYet()) throw new HttpError(503, 'Online orders are not open yet. Please call the shop on 94162 15060.');
   const id = tx(() => {
     const cart = cartOf(user.id);
     if (!cart.lines.length) throw new HttpError(400, 'Your bag is empty.');

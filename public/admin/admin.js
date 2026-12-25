@@ -70,7 +70,7 @@ const pages = {
     const d = await load('/dashboard');
     handlers.sampleOk = async () => { await api('POST', '/sample-ok'); render(); };
     return html`${head('Overview')}
-      ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory before customers order.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
+      ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
       ${!d.mailReady && html`<div class="note"><span><b>Email is not set up.</b> Verification codes only show in the server window until the SMTP settings are filled in.</span></div>`}
       <div class="stats"><a href="#/orders"><b>${d.open}</b>Orders to deliver</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
       <h2>Low stock</h2>${table(['Item', 'Size', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}

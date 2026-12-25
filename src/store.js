@@ -30,7 +30,7 @@ const context = (req, active) => ({
 });
 const page = (req, res, ctx, opts) => {
   res.set('Cache-Control', 'no-store');
-  res.send(V.layout(ctx, { path: req.path, ...opts }));
+  res.send(V.layout(ctx, { path: req.path, ...opts, noindex: opts.noindex || shop.notOpenYet() }));
 };
 export const messagePage = (req, res, title, body) => page(req, res, context(req), { title: `${title} | Bansal Garments`, noindex: true, body: V.message(title, body) });
 const toLogin = (req, res) => res.redirect('/login?next=' + encodeURIComponent(req.path));
