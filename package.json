@@ -1,0 +1,19 @@
+{
+  "name": "bansal-garments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bansal Garments online shop and admin portal",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "nodemailer": "^11.1.0"
+  }
+}

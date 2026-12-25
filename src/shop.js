@@ -1,0 +1,144 @@
+// Shared shop rules: product queries, discounts, stock, orders.
+import { randomInt } from 'node:crypto';
+import { all, get, run, tx, newId, now, setting, HttpError } from './db.js';
+import { sendNotice } from './mailer.js';
+
+export const STATUSES = ['Received', 'Ready to Ship', 'Shipped', 'On Transit', 'Delivered', 'Cancelled'];
+
+// Best running discount for each product, worked out in SQL so every page agrees.
+const SELECT = `SELECT p.*, c.name AS category,
+  (SELECT path FROM product_images i WHERE i.product_id = p.id ORDER BY position, i.rowid LIMIT 1) AS image,
+  (SELECT COALESCE(SUM(stock), 0) FROM variants v JOIN inventory n USING (sku) WHERE v.product_id = p.id) AS stock,
+  COALESCE((SELECT MAX(percent) FROM discounts d WHERE d.active = 1
+    AND (d.starts IS NULL OR d.starts <= unixepoch()) AND (d.ends IS NULL OR d.ends > unixepoch())
+    AND (d.scope = 'all' OR (d.scope = 'category' AND d.category_id = p.category_id)
+      OR (d.scope = 'product' AND d.product_id = p.id))), 0) AS percent
+  FROM products p JOIN categories c ON c.id = p.category_id`;
+const LIVE = 'p.archived = 0 AND p.visible = 1 AND c.visible = 1';
+
+export const salePrice = p => p.price - Math.round(p.price * p.percent / 100);
+
+const SORTS = { new: 'p.created DESC, p.rowid', low: 'p.price', high: 'p.price DESC' };
+export function listProducts({ category, q, sort = 'new', max = 200, wishlistOf } = {}) {
+  const where = [LIVE], args = [];
+  if (category) { where.push('p.category_id = ?'); args.push(category); }
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+    where.push("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')");
+    args.push(like, like, like);
+  }
+  if (wishlistOf) { where.push('p.id IN (SELECT product_id FROM wishlist_items WHERE customer_id = ?)'); args.push(wishlistOf); }
+  return all(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.new} LIMIT ?`, ...args, max);
+}
+export const adminProducts = () => all(`${SELECT} WHERE p.archived = 0 ORDER BY p.created DESC, p.rowid DESC`);
+
+export function getProduct(id, { live = true } = {}) {
+  const p = get(`${SELECT} WHERE p.id = ? AND p.archived = 0 ${live ? 'AND ' + LIVE : ''}`, id);
+  if (!p) return;
+  p.images = all('SELECT id, path FROM product_images WHERE product_id = ? ORDER BY position, rowid', id);
+  p.variants = all('SELECT v.sku, v.size, v.color, n.stock, n.low_stock_at FROM variants v JOIN inventory n USING (sku) WHERE v.product_id = ? ORDER BY v.position', id);
+  return p;
+}
+export const visibleCategories = () => all('SELECT * FROM categories WHERE visible = 1 ORDER BY position, name');
+export const sections = () => Object.fromEntries(all('SELECT id, visible FROM site_sections').map(s => [s.id, !!s.visible]));
+
+/* ---- notifications and stock ---- */
+export function notify(kind, message, link, email = true) {
+  run('INSERT INTO notifications (id, kind, message, link) VALUES (?, ?, ?, ?)', newId('n_'), kind, message, link);
+  if (email) sendNotice(setting('alert_email'), `Bansal Garments: ${message}`, `${message}\n\nOpen the admin portal to see more.`);
+}
+
+// The only place stock changes. Alerts once, when a size drops to its alert level.
+export function setStock(sku, stock, lowAt) {
+  const before = get(`SELECT n.stock, n.low_stock_at, v.size, v.color, p.name FROM inventory n JOIN variants v USING (sku)
+    JOIN products p ON p.id = v.product_id WHERE n.sku = ?`, sku);
+  if (!before) throw new HttpError(404, 'That stock line no longer exists.');
+  lowAt ??= before.low_stock_at;
+  if (stock === before.stock && lowAt === before.low_stock_at) return;
+  run('UPDATE inventory SET stock = ?, low_stock_at = ?, updated = unixepoch() WHERE sku = ?', stock, lowAt, sku);
+  if (stock <= lowAt && before.stock > before.low_stock_at) {
+    notify('low_stock', `Low stock: ${before.name}, size ${before.size} (${stock} left)`, '#/inventory?low');
+  }
+}
+
+/* ---- cart ---- */
+export function cartOf(customerId) {
+  const lines = all(`SELECT ci.sku, ci.qty, v.size, v.color, v.product_id, n.stock FROM cart_items ci
+    JOIN variants v USING (sku) JOIN inventory n USING (sku) WHERE ci.customer_id = ? ORDER BY ci.created, ci.rowid`, customerId);
+  const cart = { lines: [], count: 0, subtotal: 0, discount: 0, shipping: 0, total: 0, problem: false };
+  for (const l of lines) {
+    const p = getProduct(l.product_id);
+    const line = { ...l, name: p?.name ?? 'Item no longer available', image: p?.image, price: p?.price ?? 0, sale: p ? salePrice(p) : 0, available: Boolean(p) && l.stock >= l.qty };
+    cart.lines.push(line);
+    cart.count += l.qty;
+    cart.subtotal += line.price * l.qty;
+    cart.discount += (line.price - line.sale) * l.qty;
+    if (!line.available) cart.problem = true;
+  }
+  if (cart.lines.length) cart.shipping = Number(setting('shipping_fee')) || 0;
+  cart.total = cart.subtotal + cart.shipping - cart.discount;
+  return cart;
+}
+export const cartCount = id => id ? get('SELECT COALESCE(SUM(qty), 0) AS n FROM cart_items WHERE customer_id = ?', id).n : 0;
+
+export function putInCart(customerId, sku, qty, { add = false } = {}) {
+  const v = get(`SELECT v.product_id, n.stock FROM variants v JOIN inventory n USING (sku) WHERE v.sku = ?`, String(sku));
+  if (!v || !getProduct(v.product_id)) throw new HttpError(404, 'This item is no longer available.');
+  if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new HttpError(400, 'Choose a quantity from 1 to 20.');
+  const had = add ? get('SELECT qty FROM cart_items WHERE customer_id = ? AND sku = ?', customerId, sku)?.qty ?? 0 : 0;
+  const want = had + qty;
+  if (want > v.stock) throw new HttpError(409, v.stock ? `Only ${v.stock} left in this size.` : 'This size is sold out.');
+  run('INSERT INTO cart_items (customer_id, sku, qty) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET qty = excluded.qty', customerId, sku, want);
+}
+
+/* ---- orders ---- */
+export function placeOrder(user, addr, seenTotal) {
+  const id = tx(() => {
+    const cart = cartOf(user.id);
+    if (!cart.lines.length) throw new HttpError(400, 'Your bag is empty.');
+    if (cart.problem) throw new HttpError(409, 'Some items in your bag are sold out. Please review your bag.');
+    if (cart.total !== seenTotal) throw new HttpError(409, 'Prices changed while you were checking out. Reload the page to see the new total.');
+    const d = new Date((now() + 19800) * 1000).toISOString().slice(2, 10).replaceAll('-', '');
+    let id;
+    do id = `BG-${d}-${randomInt(10000, 100000)}`; while (get('SELECT 1 FROM orders WHERE id = ?', id));
+    run(`INSERT INTO orders (id, customer_id, subtotal, shipping, tax, discount, total, email, phone, recipient, street, city, state, zip)
+      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, cart.subtotal, cart.shipping, cart.discount, cart.total,
+      user.email, addr.phone, addr.recipient, addr.street, addr.city, addr.state, addr.zip);
+    for (const l of cart.lines) {
+      run('INSERT INTO order_items (id, order_id, sku, name, size, color, qty, unit_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        newId('oi_'), id, l.sku, l.name, l.size, l.color, l.qty, l.price);
+      setStock(l.sku, l.stock - l.qty);
+    }
+    run("INSERT INTO order_events (id, order_id, status) VALUES (?, ?, 'Received')", newId('e_'), id);
+    run('DELETE FROM cart_items WHERE customer_id = ?', user.id);
+    run('UPDATE customers SET name = COALESCE(name, ?), phone = COALESCE(phone, ?) WHERE id = ?', addr.recipient, addr.phone, user.id);
+    notify('order', `New order ${id} from ${addr.recipient}`, `#/orders/${id}`);
+    return id;
+  });
+  return id;
+}
+
+export function getOrder(id) {
+  const o = get('SELECT * FROM orders WHERE id = ?', id);
+  if (!o) return;
+  o.items = all(`SELECT oi.*, v.product_id, (SELECT path FROM product_images i WHERE i.product_id = v.product_id ORDER BY position, i.rowid LIMIT 1) AS image
+    FROM order_items oi JOIN variants v USING (sku) WHERE order_id = ? ORDER BY oi.rowid`, id);
+  o.events = all('SELECT status, created FROM order_events WHERE order_id = ? ORDER BY created, rowid', id);
+  return o;
+}
+
+export function setOrderStatus(id, status) {
+  if (!STATUSES.includes(status)) throw new HttpError(400, 'Unknown status.');
+  tx(() => {
+    const o = getOrder(id);
+    if (!o) throw new HttpError(404, 'Order not found.');
+    if (o.status === status) return;
+    if (o.status === 'Cancelled') throw new HttpError(409, 'A cancelled order cannot be reopened.');
+    if (o.status === 'Delivered' && status === 'Cancelled') throw new HttpError(409, 'A delivered order cannot be cancelled.');
+    run('UPDATE orders SET status = ? WHERE id = ?', status, id);
+    run('INSERT INTO order_events (id, order_id, status) VALUES (?, ?, ?)', newId('e_'), id, status);
+    if (status === 'Cancelled') for (const i of o.items) {
+      setStock(i.sku, get('SELECT stock FROM inventory WHERE sku = ?', i.sku).stock + i.qty);
+    }
+  });
+}

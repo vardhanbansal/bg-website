@@ -1,0 +1,73 @@
+// First-run content: the catalogue from the original website.
+// Prices and stock are SAMPLES. The admin dashboard shows a reminder until they are confirmed.
+const CATEGORIES = [
+  ['men', "Men's Wear", '1617137968427-85924c800a22', ['S', 'M', 'L', 'XL']],
+  ['girls', "Girls' Wear", '1621184455862-c163dfb30e0f', ['S', 'M', 'L', 'XL']],
+  ['kids-summer', "Kids' Summer", '1471286174890-9c112ffca5b4', ['2-3Y', '4-5Y', '6-7Y', '8-9Y']],
+  ['kids-winter', "Kids' Winter", '1476234251651-f353703a034d', ['2-3Y', '4-5Y', '6-7Y', '8-9Y']],
+  ['jackets', 'Jackets', '1551028719-00167b16eac5', ['S', 'M', 'L', 'XL']],
+];
+const JEANS = ['28', '30', '32', '34', '36'];
+const PRODUCTS = [
+  ['men', 'Formal Shirts', 'Cotton and linen shirts in many colours.', 899, '1602810318383-e386cc2a3ccf'],
+  ['men', 'Casual Shirts', 'Checks, solids and printed shirts.', 799, '1596755094514-f87e34085b2c'],
+  ['men', "Men's Denim Jeans", 'Slim, regular and stretch fits.', 1199, '1604176354204-9268737828e4', JEANS],
+  ['men', 'Jeans & Sweatshirt', 'An everyday casual look.', 1599, '1516826957135-700dedea698c'],
+  ['men', 'Premium T-Shirts', 'Soft cotton round-neck tees.', 499, '1622519407650-3df9883f76a5'],
+  ['girls', 'Jeans with Graphic Top', 'A trendy casual combo.', 1299, '1503342217505-b0a15ec3261c'],
+  ['girls', "Girls' Baggy Jeans", 'High waist with a relaxed, loose fit.', 1099, '1616178193482-4dad15347c26', JEANS],
+  ['girls', 'Fashionable Tops', 'Ruffle, off-shoulder and crop tops.', 599, '1609505848912-b7c3b8b4beda'],
+  ['girls', 'Jeans & Top Sets', 'Bright colours for every day.', 1399, '1578587018452-892bacefd3f2'],
+  ['girls', 'Latest Tops Collection', 'New designs every season.', 699, '1529139574466-a303027c1d8b'],
+  ['kids-summer', "Boys' Summer T-Shirts", 'Breathable cotton in bright colours.', 349, '1471286174890-9c112ffca5b4'],
+  ['kids-summer', "Girls' Summer Tops", 'Cute prints and polka dots.', 399, '1518831959646-742c3a14ebf7'],
+  ['kids-summer', 'Baby Summer Wear', 'Soft and gentle on skin.', 449, '1622290291468-a28f7a7dc6a8', ['0-6M', '6-12M', '12-18M']],
+  ['kids-winter', "Kids' Cardigans", 'Warm knitted winter wear.', 699, '1519238263530-99bdd11df2ea'],
+  ['kids-winter', 'Sweaters & Hoodies', 'Cosy styles for chilly days.', 799, '1476234251651-f353703a034d'],
+  ['kids-winter', "Kids' Denim Jackets", 'Stylish, warm layering.', 999, '1519457431-44ccd64a579b'],
+  ['kids-winter', 'Warm Shirts & Jackets', 'Full-sleeve winter sets.', 899, '1514090458221-65bb69cf63e6'],
+  ['jackets', 'Leather Jackets', 'Classic biker style.', 2499, '1551028719-00167b16eac5'],
+  ['jackets', 'Denim Jackets', 'Timeless blue denim.', 1499, '1611312449408-fcece27cdbb7'],
+  ['jackets', 'Bomber Jackets', 'Light and easy to wear.', 1699, '1591047139829-d91aecb6caea'],
+  ['jackets', "Women's Jackets", 'Utility and winter jackets.', 1799, '1544022613-e87ca75a784a'],
+  ['jackets', "Men's Winter Jackets", 'Stay warm in style.', 1999, '1520975954732-35dd22299614'],
+];
+const SECTIONS = [
+  ['announcement', 'Top message bar'],
+  ['hero', 'Main banner'],
+  ['categories', 'Shop by category'],
+  ['new_arrivals', 'New arrivals'],
+  ['season', "Kids' season banners"],
+  ['about', 'About the shop'],
+  ['contact', 'Shop address and phone numbers'],
+  ['wishlist', 'Wishlist'],
+  ['support', 'Customer support'],
+];
+const SETTINGS = {
+  announcement: 'Cash on delivery available',
+  shipping_fee: '0',
+  alert_email: '',
+  sample_data: '1',
+};
+const img = f => `/images/${f}.jpg`;
+
+export function seed({ get, run, tx, newId }) {
+  if (get("SELECT 1 FROM settings WHERE key = 'seeded'")) return;
+  tx(() => {
+    SECTIONS.forEach(([id, name], i) => run('INSERT INTO site_sections (id, name, position) VALUES (?, ?, ?)', id, name, i));
+    for (const [k, v] of Object.entries(SETTINGS)) run('INSERT INTO settings (key, value) VALUES (?, ?)', k, v);
+    CATEGORIES.forEach(([id, name, cover], i) =>
+      run('INSERT INTO categories (id, name, position, cover) VALUES (?, ?, ?, ?)', id, name, i + 1, img(cover)));
+    PRODUCTS.forEach(([cat, name, desc, rupees, photo, sizes], n) => {
+      const id = newId('p_');
+      run('INSERT INTO products (id, category_id, name, description, price) VALUES (?, ?, ?, ?, ?)', id, cat, name, desc, rupees * 100);
+      run('INSERT INTO product_images (id, product_id, path) VALUES (?, ?, ?)', newId('i_'), id, img(photo));
+      (sizes || CATEGORIES.find(c => c[0] === cat)[3]).forEach((size, i) => {
+        const sku = `BG-${String(n + 1).padStart(3, '0')}-${size}`;
+        run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, size, 'As shown', i);
+        run('INSERT INTO inventory (sku, stock) VALUES (?, 10)', sku);
+      });
+    });
+    run("INSERT INTO settings (key, value) VALUES ('seeded', '1')");
+  });
+}
