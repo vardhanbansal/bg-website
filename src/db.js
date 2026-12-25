@@ -2,13 +2,14 @@
 // Conventions: ids are TEXT, times are unix seconds (UTC), money is INTEGER paise (Rs 1 = 100).
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
-import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { seed, seedTypes } from './seed.js';
 
 const remote = process.env.TURSO_DATABASE_URL;
+// The web client is plain JavaScript. The other one needs a program file per system, which only local files require.
+const { createClient } = await (remote ? import('@libsql/client/web') : import('@libsql/client'));
 function localUrl() {
   const dir = path.resolve(process.env.DATA_DIR || 'data');
   fs.mkdirSync(dir, { recursive: true });

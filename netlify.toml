@@ -4,15 +4,11 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  # Public values that also appear in this repository. Passwords and tokens are still scanned for.
+  SECRETS_SCAN_OMIT_KEYS = "SMTP_HOST,SMTP_PORT,NODE_VERSION"
 
 [functions]
   node_bundler = "nft"
-
-# Real files (photos, styles, the admin page) are served first; everything else goes to the shop.
-[[redirects]]
-  from = "/*"
-  to = "/.netlify/functions/shop"
-  status = 200
 
 [[headers]]
   for = "/*"
