@@ -21,6 +21,9 @@ function toast(text) {
 const later = sessionStorage.getItem('toast');
 if (later) { sessionStorage.removeItem('toast'); toast(later); }
 
+// Remember the last shop page, so saving account details can return to it.
+if (!/^\/(login|account)\b/.test(location.pathname)) sessionStorage.setItem('lastPage', location.pathname + location.search);
+
 const setBag = n => { bag.textContent = n; bag.hidden = !n; };
 
 document.addEventListener('click', async e => {
@@ -73,7 +76,7 @@ const forms = {
     go(sku && added ? '/cart' : $('#askCode').dataset.next, sku ? (added ? 'Added to your bag' : 'You are logged in, but that size just sold out') : 'You are logged in');
   },
   async checkout(f, d) { const { id } = await api('POST', '/api/orders', { ...d, total: Number(f.dataset.total) }); location.replace(`/orders/${id}?new`); },
-  async profile(f, d) { await api('POST', '/api/profile', d); toast('Details saved'); },
+  async profile(f, d) { await api('POST', '/api/profile', d); go(sessionStorage.getItem('lastPage') || '/', 'Details saved'); },
   async newTicket(f, d) { const { id } = await api('POST', '/api/support', d); go('/support/' + id, 'Message sent. We will reply here.'); },
   async reply(f, d) { await api('POST', '/api/support/' + f.dataset.ticket, d); location.reload(); },
 };
