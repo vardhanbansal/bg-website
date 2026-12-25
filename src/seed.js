@@ -71,3 +71,26 @@ export function seed({ get, run, tx, newId }) {
     run("INSERT INTO settings (key, value) VALUES ('seeded', '1')");
   });
 }
+
+// Item types for the drop-down menu, matched to the starting catalogue by name.
+const TYPES = {
+  men: { Shirts: ['Formal Shirts', 'Casual Shirts'], Jeans: ["Men's Denim Jeans"], 'T-Shirts': ['Premium T-Shirts'], Sweatshirts: ['Jeans & Sweatshirt'] },
+  girls: { Tops: ['Fashionable Tops', 'Latest Tops Collection'], Jeans: ["Girls' Baggy Jeans"], 'Jeans & Top Sets': ['Jeans with Graphic Top', 'Jeans & Top Sets'] },
+  'kids-summer': { 'T-Shirts': ["Boys' Summer T-Shirts"], Tops: ["Girls' Summer Tops"], 'Baby Wear': ['Baby Summer Wear'] },
+  'kids-winter': { Cardigans: ["Kids' Cardigans"], 'Sweaters & Hoodies': ['Sweaters & Hoodies'], Jackets: ["Kids' Denim Jackets", 'Warm Shirts & Jackets'] },
+  jackets: { 'Leather Jackets': ['Leather Jackets'], 'Denim Jackets': ['Denim Jackets'], 'Bomber Jackets': ['Bomber Jackets'], 'Winter Jackets': ["Women's Jackets", "Men's Winter Jackets"] },
+};
+export function seedTypes({ get, run, tx }) {
+  if (get("SELECT 1 FROM settings WHERE key = 'types_seeded'")) return;
+  tx(() => {
+    for (const [cat, types] of Object.entries(TYPES)) {
+      if (!get('SELECT 1 FROM categories WHERE id = ?', cat)) continue;
+      Object.entries(types).forEach(([name, items], i) => {
+        const id = cat + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        run('INSERT INTO subcategories (id, category_id, name, position) VALUES (?, ?, ?, ?)', id, cat, name, i + 1);
+        for (const item of items) run('UPDATE products SET subcategory_id = ? WHERE category_id = ? AND name = ? AND subcategory_id IS NULL', id, cat, item);
+      });
+    }
+    run("INSERT INTO settings (key, value) VALUES ('types_seeded', '1')");
+  });
+}

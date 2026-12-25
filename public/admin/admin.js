@@ -85,15 +85,15 @@ const pages = {
   },
 
   async items() {
-    const [list, cats] = await Promise.all([load('/products'), load('/categories')]);
-    handlers.add = () => itemForm(null, cats);
-    handlers.edit = async id => itemForm(await load('/products/' + id), cats);
+    const [list, cats, types] = await Promise.all([load('/products'), load('/categories'), load('/types')]);
+    handlers.add = () => itemForm(null, cats, types);
+    handlers.edit = async id => itemForm(await load('/products/' + id), cats, types);
     handlers.del = async id => {
       if (!confirm(`Delete "${list.find(p => p.id === id).name}"? It will disappear from the website.`)) return;
       await api('DELETE', '/products/' + id); toast('Item deleted'); render();
     };
     return html`${head('Items', html`${findBox}<button class="btn dark" data-do="add">Add item</button>`)}
-      ${table(['Photo', 'Name', 'Category', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td>${p.category}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
+      ${table(['Photo', 'Name', 'Category', 'Type', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td>${p.category}</td><td>${p.type}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
       <td><input type="checkbox" data-toggle="/products/${p.id}" aria-label="Show ${p.name} on website" ${on(p.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${p.id}">Edit</button> &nbsp; <button class="link red" data-do="del" data-id="${p.id}">Delete</button></td></tr>`), 'No items yet. Add your first one.')}`;
   },
 
@@ -110,7 +110,11 @@ const pages = {
   },
 
   async categories() {
-    const list = await load('/categories');
+    const [list, types] = await Promise.all([load('/categories'), load('/types')]);
+    const typeForm = t => openForm(html`<h1>${t ? 'Edit type' : 'Add type'}</h1>${t ? html`<p class="muted">In ${t.category}</p>` : pick('category_id', 'Category', '', list.map(c => [c.id, c.name]))}${f('name', 'Name, such as Shirts', t?.name)}${f('position', 'Position in the list (1 is first)', t?.position ?? 1, { type: 'number', min: 0 })}${check('visible', 'Show in the menu', t ? t.visible : true)}${acts('Save type')}`, d => api(t ? 'PUT' : 'POST', '/types' + (t ? '/' + t.id : ''), d));
+    handlers.addType = () => typeForm();
+    handlers.editType = id => typeForm(types.find(t => t.id === id));
+    handlers.delType = async id => { if (confirm('Delete this type? Its items stay in the category.')) { await api('DELETE', '/types/' + id); toast('Type deleted'); render(); } };
     const form = c => {
       let cover = c?.cover || '';
       openForm(html`<h1>${c ? 'Edit category' : 'Add category'}</h1>${f('name', 'Name', c?.name)}${f('position', 'Position in the menu (1 is first)', c?.position ?? list.length + 1, { type: 'number', min: 0 })}
@@ -122,7 +126,9 @@ const pages = {
     handlers.edit = id => form(list.find(c => c.id === id));
     handlers.del = async id => { if (confirm('Delete this category?')) { await api('DELETE', '/categories/' + id); toast('Category deleted'); render(); } };
     return html`${head('Categories', html`<button class="btn dark" data-do="add">Add category</button>`)}
-      ${table(['Cover', 'Name', '#Position', '#Items', 'On website', ''], list.map(c => html`<tr><td>${c.cover ? html`<img class="thumb" src="${c.cover}" alt="">` : 'None'}</td><td>${c.name}</td><td class="num">${c.position}</td><td class="num">${c.products}</td><td><input type="checkbox" data-toggle="/website/categories/${c.id}" aria-label="Show ${c.name} on website" ${on(c.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${c.id}">Edit</button> &nbsp; <button class="link red" data-do="del" data-id="${c.id}">Delete</button></td></tr>`), 'No categories yet.')}`;
+      ${table(['Cover', 'Name', '#Position', '#Items', 'On website', ''], list.map(c => html`<tr><td>${c.cover ? html`<img class="thumb" src="${c.cover}" alt="">` : 'None'}</td><td>${c.name}</td><td class="num">${c.position}</td><td class="num">${c.products}</td><td><input type="checkbox" data-toggle="/website/categories/${c.id}" aria-label="Show ${c.name} on website" ${on(c.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${c.id}">Edit</button> &nbsp; <button class="link red" data-do="del" data-id="${c.id}">Delete</button></td></tr>`), 'No categories yet.')}
+      <div class="head" style="margin:34px 0 6px"><h1>Types in the drop-down menu</h1><button class="btn dark" data-do="addType">Add type</button></div><p class="muted" style="margin-bottom:12px">Choose an item's type when you add or edit the item. A type shows in the menu once it has an item, using that item's photo.</p>
+      ${table(['Category', 'Type', '#Position', '#Items', 'In menu', ''], types.map(t => html`<tr><td>${t.category}</td><td>${t.name}</td><td class="num">${t.position}</td><td class="num">${t.products}</td><td><input type="checkbox" data-toggle="/types/${t.id}" aria-label="Show ${t.name} in menu" ${on(t.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="editType" data-id="${t.id}">Edit</button> &nbsp; <button class="link red" data-do="delType" data-id="${t.id}">Delete</button></td></tr>`), 'No types yet.')}`;
   },
 
   async discounts() {
@@ -224,18 +230,21 @@ const pages = {
 };
 
 /* ---- item form ---- */
-function itemForm(p, cats) {
+function itemForm(p, cats, types) {
   let images = p ? p.images.map(i => i.path) : [];
   const row = v => html`<div class="vrow" data-sku="${v?.sku}" data-was="${v?.stock}"><input name="v_size" value="${v?.size}" required aria-label="Size" placeholder="M"><input name="v_color" value="${v?.color ?? 'As shown'}" required aria-label="Colour"><input name="v_stock" type="number" min="0" value="${v?.stock ?? 0}" required aria-label="Stock"><input name="v_low" type="number" min="0" value="${v?.low_stock_at ?? 3}" required aria-label="Alert at"><button type="button" class="link red" data-row aria-label="Remove size">Remove</button></div>`;
   openForm(html`<h1>${p ? 'Edit item' : 'Add item'}</h1>${f('name', 'Name', p?.name)}<div class="two">${pick('category_id', 'Category', p?.category_id, cats.map(c => [c.id, c.name]))}${f('price', 'Price (₹)', p ? p.price / 100 : '', { type: 'number', min: 1, step: '0.01' })}</div>
+    <label class="f">Type, for the drop-down menu<select name="subcategory_id"></select></label>
     <label class="f">Description<textarea name="description" rows="3">${p?.description}</textarea></label>
     <h2>Photos</h2><div class="photos" id="photos"></div><label class="f">Add photos (the first one is the main photo)<input type="file" accept="image/*" multiple id="files"></label>
     <h2>Sizes and stock</h2><div id="rows"><div class="vrow vhead"><span>Size</span><span>Colour</span><span>Stock</span><span>Alert at</span><span></span></div>${(p ? p.variants : [null]).map(row)}</div><div><button type="button" class="link" id="addRow">Add another size</button></div>
     ${check('visible', 'Show on website', p ? p.visible : true)}${acts('Save item')}`,
   (d, form) => api(p ? 'PUT' : 'POST', '/products' + (p ? '/' + p.id : ''), {
-    name: d.name, category_id: d.category_id, price: d.price, description: d.description, visible: d.visible, images,
+    name: d.name, category_id: d.category_id, subcategory_id: d.subcategory_id, price: d.price, description: d.description, visible: d.visible, images,
     variants: [...form.querySelectorAll('.vrow:not(.vhead)')].map(r => ({ sku: r.dataset.sku || null, stock_was: r.dataset.was || null, size: $('[name=v_size]', r).value, color: $('[name=v_color]', r).value, stock: $('[name=v_stock]', r).value, low_stock_at: $('[name=v_low]', r).value })),
   }));
+  const cat = $('[name=category_id]', dlg), listTypes = () => $('[name=subcategory_id]', dlg).innerHTML = str(html`<option value="">No type</option>${types.filter(t => t.category_id === cat.value).map(t => html`<option value="${t.id}" ${on(t.id === p?.subcategory_id, 'selected')}>${t.name}</option>`)}`);
+  cat.onchange = listTypes; listTypes();
   const draw = () => $('#photos').innerHTML = str(images.map((s, i) => html`<div><img src="${s}" alt="">${i > 0 && html`<button type="button" class="link" data-main="${i}">Make main</button> `}<button type="button" class="link red" data-drop="${i}">Remove</button></div>`));
   draw();
   $('#files').onchange = async e => {

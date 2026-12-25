@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { seed } from './seed.js';
+import { seed, seedTypes } from './seed.js';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -32,10 +32,18 @@ CREATE TABLE IF NOT EXISTS categories (
   visible INTEGER NOT NULL DEFAULT 1 CHECK (visible IN (0,1)),
   cover TEXT
 );
+CREATE TABLE IF NOT EXISTS subcategories (
+  id TEXT NOT NULL PRIMARY KEY,
+  category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  visible INTEGER NOT NULL DEFAULT 1 CHECK (visible IN (0,1))
+);
 CREATE TABLE IF NOT EXISTS products (
   id TEXT NOT NULL PRIMARY KEY,
   created INTEGER NOT NULL DEFAULT (unixepoch()),
   category_id TEXT NOT NULL REFERENCES categories(id),
+  subcategory_id TEXT REFERENCES subcategories(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   price INTEGER NOT NULL CHECK (price > 0),
@@ -194,6 +202,11 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 `);
 
+// Databases made before item types existed
+if (!db.prepare('PRAGMA table_info(products)').all().some(c => c.name === 'subcategory_id')) {
+  db.exec('ALTER TABLE products ADD COLUMN subcategory_id TEXT REFERENCES subcategories(id) ON DELETE SET NULL');
+}
+
 const cache = new Map();
 const stmt = sql => {
   let s = cache.get(sql);
@@ -228,6 +241,7 @@ export class HttpError extends Error {
 }
 
 seed({ get, run, tx, newId });
+seedTypes({ get, run, tx });
 
 // Daily copy of the database, one file per weekday, kept beside it in data/backups.
 export function backup() {

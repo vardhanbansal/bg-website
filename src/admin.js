@@ -102,6 +102,8 @@ const okImage = p => {
 function saveProduct(id, b) {
   const name = text(b.name, 'Name'), price = paise(b.price, 'price'), desc = String(b.description ?? '').trim().slice(0, 3000);
   if (!get('SELECT 1 FROM categories WHERE id = ?', String(b.category_id))) throw new HttpError(400, 'Choose a category.');
+  const type = b.subcategory_id ? String(b.subcategory_id) : null;
+  if (type && !get('SELECT 1 FROM subcategories WHERE id = ? AND category_id = ?', type, b.category_id)) throw new HttpError(400, 'That type belongs to another category. Choose the type again.');
   const images = (Array.isArray(b.images) ? b.images : []).slice(0, 10).map(okImage);
   const rows = (Array.isArray(b.variants) ? b.variants : []).map(v => ({
     sku: v.sku ? String(v.sku) : null, size: text(v.size, 'Size', 30), color: text(v.color, 'Colour', 40),
@@ -114,8 +116,8 @@ function saveProduct(id, b) {
   tx(() => {
     if (isNew) {
       id = newId('p_');
-      run('INSERT INTO products (id, category_id, name, description, price, visible) VALUES (?, ?, ?, ?, ?, ?)', id, b.category_id, name, desc, price, flag(b.visible));
-    } else run('UPDATE products SET category_id = ?, name = ?, description = ?, price = ?, visible = ? WHERE id = ?', b.category_id, name, desc, price, flag(b.visible), id);
+      run('INSERT INTO products (id, category_id, subcategory_id, name, description, price, visible) VALUES (?, ?, ?, ?, ?, ?, ?)', id, b.category_id, type, name, desc, price, flag(b.visible));
+    } else run('UPDATE products SET category_id = ?, subcategory_id = ?, name = ?, description = ?, price = ?, visible = ? WHERE id = ?', b.category_id, type, name, desc, price, flag(b.visible), id);
 
     oldImages = all('SELECT path FROM product_images WHERE product_id = ?', id).map(i => i.path);
     run('DELETE FROM product_images WHERE product_id = ?', id);
@@ -210,6 +212,23 @@ api.delete('/categories/:id', (req, res) => {
   if (c.cover) removeFile(c.cover);
   res.json({ ok: true });
 });
+
+/* ---- item types, shown in the website's drop-down menu ---- */
+api.get('/types', (_req, res) => res.json(all(`SELECT t.*, c.name AS category, (SELECT COUNT(*) FROM products p WHERE p.subcategory_id = t.id AND p.archived = 0) AS products
+  FROM subcategories t JOIN categories c ON c.id = t.category_id ORDER BY c.position, c.name, t.position, t.name`)));
+const typeFields = b => [text(b.name, 'Name', 40), int(b.position, 'Position', 0, 999), flag(b.visible)];
+api.post('/types', (req, res) => {
+  const f = typeFields(req.body), cat = String(req.body.category_id);
+  if (!get('SELECT 1 FROM categories WHERE id = ?', cat)) throw new HttpError(400, 'Choose a category.');
+  if (!slug(f[0])) throw new HttpError(400, 'Use English letters or numbers in the name.');
+  const id = `${cat}-${slug(f[0])}`;
+  if (get('SELECT 1 FROM subcategories WHERE id = ?', id)) throw new HttpError(409, 'This category already has a type with that name.');
+  run('INSERT INTO subcategories (id, category_id, name, position, visible) VALUES (?, ?, ?, ?, ?)', id, cat, ...f);
+  res.json({ id });
+});
+api.put('/types/:id', (req, res) => { found(run('UPDATE subcategories SET name = ?, position = ?, visible = ? WHERE id = ?', ...typeFields(req.body), req.params.id).changes); res.json({ ok: true }); });
+api.patch('/types/:id', (req, res) => { found(run('UPDATE subcategories SET visible = ? WHERE id = ?', flag(req.body.visible), req.params.id).changes); res.json({ ok: true }); });
+api.delete('/types/:id', (req, res) => { found(run('DELETE FROM subcategories WHERE id = ?', req.params.id).changes); res.json({ ok: true }); }); // its items stay, without a type
 
 /* ---- discounts ---- */
 api.get('/discounts', (_req, res) => res.json(all(`SELECT d.*, COALESCE(c.name, p.name, 'Everything') AS target,

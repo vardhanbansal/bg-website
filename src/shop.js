@@ -6,26 +6,27 @@ import { sendNotice, production } from './mailer.js';
 export const STATUSES = ['Received', 'Ready to Ship', 'Shipped', 'On Transit', 'Delivered', 'Cancelled'];
 
 // Best running discount for each product, worked out in SQL so every page agrees.
-const SELECT = `SELECT p.*, c.name AS category,
+const SELECT = `SELECT p.*, c.name AS category, t.name AS type, t.visible AS type_visible,
   (SELECT path FROM product_images i WHERE i.product_id = p.id ORDER BY position, i.rowid LIMIT 1) AS image,
   (SELECT COALESCE(SUM(stock), 0) FROM variants v JOIN inventory n USING (sku) WHERE v.product_id = p.id) AS stock,
   COALESCE((SELECT MAX(percent) FROM discounts d WHERE d.active = 1
     AND (d.starts IS NULL OR d.starts <= unixepoch()) AND (d.ends IS NULL OR d.ends > unixepoch())
     AND (d.scope = 'all' OR (d.scope = 'category' AND d.category_id = p.category_id)
       OR (d.scope = 'product' AND d.product_id = p.id))), 0) AS percent
-  FROM products p JOIN categories c ON c.id = p.category_id`;
+  FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN subcategories t ON t.id = p.subcategory_id`;
 const LIVE = 'p.archived = 0 AND p.visible = 1 AND c.visible = 1';
 
 export const salePrice = p => p.price - Math.round(p.price * p.percent / 100);
 
 const SORTS = { new: 'p.created DESC, p.rowid', low: 'p.price', high: 'p.price DESC' };
-export function listProducts({ category, q, sort = 'new', max = 200, wishlistOf } = {}) {
+export function listProducts({ category, type, q, sort = 'new', max = 200, wishlistOf } = {}) {
   const where = [LIVE], args = [];
   if (category) { where.push('p.category_id = ?'); args.push(category); }
+  if (type) { where.push('p.subcategory_id = ?'); args.push(type); }
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
-    where.push("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')");
-    args.push(like, like, like);
+    where.push("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR t.name LIKE ? ESCAPE '\\')");
+    args.push(like, like, like, like);
   }
   if (wishlistOf) { where.push('p.id IN (SELECT product_id FROM wishlist_items WHERE customer_id = ?)'); args.push(wishlistOf); }
   return all(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.new} LIMIT ?`, ...args, max);
@@ -40,6 +41,12 @@ export function getProduct(id, { live = true } = {}) {
   return p;
 }
 export const visibleCategories = () => all('SELECT * FROM categories WHERE visible = 1 ORDER BY position, name');
+// Types for the drop-down menu. A type only shows once it has an item on the website.
+export const menuTypes = () => all(`SELECT t.id, t.name, t.category_id,
+  (SELECT i.path FROM products p JOIN product_images i ON i.product_id = p.id WHERE p.subcategory_id = t.id AND p.archived = 0 AND p.visible = 1
+    ORDER BY p.created DESC, p.rowid, i.position, i.rowid LIMIT 1) AS image
+  FROM subcategories t WHERE t.visible = 1
+    AND EXISTS (SELECT 1 FROM products p WHERE p.subcategory_id = t.id AND p.archived = 0 AND p.visible = 1) ORDER BY t.position, t.name`);
 export const sections = () => Object.fromEntries(all('SELECT id, visible FROM site_sections').map(s => [s.id, !!s.visible]));
 
 /* ---- notifications and stock ---- */

@@ -9,11 +9,20 @@ const I = {
   heart: icon('<path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.200-8.500 11.200-8.500 11.200z"/>'),
   bag: icon('<path d="M5 8h14l1 13H4z"/><path d="M8.500 10V7a3.500 3.500 0 0 1 7 0v3"/>'),
   menu: icon('<path d="M3 7h18M3 12h18M3 17h18"/>'),
+  prev: icon('<path d="m14.500 5-7 7 7 7"/>'),
+  next: icon('<path d="m9.500 5 7 7-7 7"/>'),
   close: icon('<path d="m5 5 14 14M19 5 5 19"/>'),
 };
 const PHONES = [['Vinod Kumar Bansal', '+919416215060', '94162 15060'], ['Harsh Bansal', '+919354033746', '93540 33746']];
 const MAP = 'https://www.google.com/maps/search/?api=1&query=Bansal+Garments+Main+Bazaar+Farrukhnagar+Gurugram+122506';
 const INSTA = 'https://www.instagram.com/bg_bansal_garments_';
+
+// Drop-down panel: item types on the left, sliding photo cards on the right.
+const mega = c => c.types.length > 0 && html`<div class="mega" id="mega-${c.id}" hidden>
+  <p class="mega-title">${c.name}</p>
+  <ul class="mega-links"><li><a href="/c/${c.id}">All ${c.name}</a></li>${c.types.map(t => html`<li><a href="/c/${c.id}/${t.id}">${t.name}</a></li>`)}</ul>
+  <div class="mega-cards"><div class="arrows"><button data-slide="-1" aria-label="Previous photos">${I.prev}</button><button data-slide="1" aria-label="More photos">${I.next}</button></div>
+  <div class="track-x">${c.types.filter(t => t.image).map(t => html`<a href="/c/${c.id}/${t.id}" tabindex="-1"><img src="${t.image}" alt="" loading="lazy"><span>${t.name}</span></a>`)}</div></div></div>`;
 
 export function layout(ctx, { title, description, path, body, noindex, jsonld }) {
   const { cats, show, user, bag, announcement, active } = ctx;
@@ -37,7 +46,7 @@ ${jsonld && raw(`<script type="application/ld+json">${JSON.stringify(jsonld).rep
 ${show.announcement && announcement && html`<p class="notice-bar">${announcement}</p>`}
 <header class="top">
   <button class="icon burger" data-open="menu" aria-label="Open menu">${I.menu}</button>
-  <nav class="nav" aria-label="Categories">${nav}</nav>
+  <nav class="nav" aria-label="Categories">${cats.map(c => html`<a href="/c/${c.id}" ${active === c.id && raw('aria-current="page"')} ${c.types.length > 0 && html`data-mega="mega-${c.id}" aria-expanded="false" aria-controls="mega-${c.id}"`}>${c.name}</a>${mega(c)}`)}</nav>
   <a class="logo" href="/"><img src="/images/logo-dark.png" width="900" height="450" alt="Bansal Garments, home"></a>
   <div class="tools">
     <a class="icon" href="/search" aria-label="Search">${I.search}</a>
@@ -46,9 +55,10 @@ ${show.announcement && announcement && html`<p class="notice-bar">${announcement
     <a class="icon" href="/cart" aria-label="Shopping bag">${I.bag}<span class="count" id="bagCount" ${!bag && raw('hidden')}>${bag}</span></a>
   </div>
 </header>
+<div class="shade"></div>
 <dialog class="drawer" id="menu" aria-label="Menu">
   <button class="icon" data-close aria-label="Close menu">${I.close}</button>
-  <nav>${nav}</nav>
+  <nav>${cats.map(c => c.types.length ? html`<details name="cats"><summary>${c.name}</summary><a href="/c/${c.id}">All ${c.name}</a>${c.types.map(t => html`<a href="/c/${c.id}/${t.id}">${t.name}</a>`)}</details>` : html`<a href="/c/${c.id}">${c.name}</a>`)}</nav>
   <nav class="minor"><a href="${user ? '/account' : '/login'}">${user ? 'My account' : 'Log in'}</a>
   ${show.wishlist && html`<a href="/wishlist">Wishlist</a>`}${show.support && html`<a href="/support">Customer support</a>`}</nav>
 </dialog>
@@ -108,9 +118,10 @@ ${show.contact && html`<section class="block visit" id="contact"><h2>Visit or ca
 </div></section>`}`;
 }
 
-export const listing = (ctx, { title, list, sort, base }) => html`<section class="block page">
-  <div class="list-head"><h1>${title}</h1><span>${list.length} ${list.length === 1 ? 'item' : 'items'}</span>
-  <form action="${base}"><label>Sort by <select name="sort" data-autosubmit>${[['new', 'Newest'], ['low', 'Price: low to high'], ['high', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${v === sort && raw('selected')}>${l}</option>`)}</select></label></form></div>
+export const listing = (ctx, { cat, type, list, sort }) => html`<section class="block page">
+  <div class="list-head"><h1>${type ? type.name : cat.name}</h1><span>${list.length} ${list.length === 1 ? 'item' : 'items'}</span>
+  <form action="/c/${cat.id}${type && `/${type.id}`}"><label>Sort by <select name="sort" data-autosubmit>${[['new', 'Newest'], ['low', 'Price: low to high'], ['high', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${v === sort && raw('selected')}>${l}</option>`)}</select></label></form></div>
+  ${cat.types.length > 0 && html`<nav class="chips" aria-label="Types"><a href="/c/${cat.id}" ${!type && raw('aria-current="page"')}>All</a>${cat.types.map(t => html`<a href="/c/${cat.id}/${t.id}" ${type?.id === t.id && raw('aria-current="page"')}>${t.name}</a>`)}</nav>`}
   ${list.length ? grid(ctx, list) : html`<p class="empty">There is nothing in this category yet. New stock arrives every season.</p>`}
 </section>`;
 
@@ -128,7 +139,7 @@ export const quick = p => html`<button class="icon" data-close aria-label="Close
 
 export const product = (ctx, p, related) => html`<div class="pdp">
   <div class="shots">${p.images.length ? p.images.map((i, n) => html`<img src="${i.path}" alt="${n ? '' : p.name}">`) : html`<span class="noimg">Photo coming soon</span>`}</div>
-  <div class="buy"><nav class="crumb"><a href="/">Home</a> / <a href="/c/${p.category_id}">${p.category}</a></nav>
+  <div class="buy"><nav class="crumb"><a href="/">Home</a> / <a href="/c/${p.category_id}">${p.category}</a>${p.type_visible === 1 && html` / <a href="/c/${p.category_id}/${p.subcategory_id}">${p.type}</a>`}</nav>
     <h1>${p.name}</h1>${price(p)}
     <form data-cart>${sizes(p)}
       ${p.stock > 0 ? html`<button class="btn dark wide">Add to bag</button>` : html`<p class="empty">Sold out in every size.</p>`}

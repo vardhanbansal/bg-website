@@ -23,8 +23,9 @@ const phone = v => {
 const needUser = req => { if (!req.user) throw new HttpError(401, 'Please log in first.'); return req.user; };
 const needSection = id => { if (!shop.sections()[id]) throw new HttpError(404, 'This page is not available.'); };
 
+const withTypes = cats => { const types = shop.menuTypes(); return cats.map(c => ({ ...c, types: types.filter(t => t.category_id === c.id) })); };
 const context = (req, active) => ({
-  active, cats: shop.visibleCategories(), show: shop.sections(), user: req.user,
+  active, cats: withTypes(shop.visibleCategories()), show: shop.sections(), user: req.user,
   bag: shop.cartCount(req.user?.id), announcement: setting('announcement'),
   wished: new Set(req.customer ? all('SELECT product_id FROM wishlist_items WHERE customer_id = ?', req.customer.id).map(w => w.product_id) : []),
 });
@@ -50,14 +51,16 @@ store.get('/', (req, res) => {
     },
   });
 });
-store.get('/c/:id', (req, res) => {
+store.get(['/c/:id', '/c/:id/:type'], (req, res) => {
   const ctx = context(req, req.params.id);
   const cat = ctx.cats.find(c => c.id === req.params.id);
   if (!cat) throw new HttpError(404, 'This category is not available.');
-  const sort = String(req.query.sort || 'new');
+  const type = req.params.type ? cat.types.find(t => t.id === req.params.type) : null;
+  if (req.params.type && !type) throw new HttpError(404, 'There is nothing of this type right now.');
+  const sort = String(req.query.sort || 'new'), name = type ? `${cat.name}: ${type.name}` : cat.name;
   page(req, res, ctx, {
-    title: `${cat.name} | Bansal Garments, Farrukhnagar`, description: `Shop ${cat.name.toLowerCase()} at Bansal Garments, Main Bazaar, Farrukhnagar, Gurugram.`,
-    body: V.listing(ctx, { title: cat.name, list: shop.listProducts({ category: cat.id, sort }), sort, base: `/c/${cat.id}` }),
+    title: `${name} | Bansal Garments, Farrukhnagar`, description: `Shop ${name.toLowerCase()} at Bansal Garments, Main Bazaar, Farrukhnagar, Gurugram.`,
+    body: V.listing(ctx, { cat, type, list: shop.listProducts({ category: cat.id, type: type?.id, sort }), sort }),
   });
 });
 store.get('/p/:id', (req, res) => {
@@ -133,7 +136,7 @@ store.get('/support/:id', (req, res) => {
   page(req, res, ctx, { title: 'Customer support | Bansal Garments', noindex: true, body: V.ticket(ctx, t, all('SELECT * FROM support_messages WHERE ticket_id = ? ORDER BY created, rowid', t.id)) });
 });
 store.get('/sitemap.xml', (_req, res) => {
-  const urls = ['/', ...shop.visibleCategories().map(c => `/c/${c.id}`), ...shop.listProducts({ max: 5000 }).map(p => `/p/${p.id}`)];
+  const urls = ['/', ...withTypes(shop.visibleCategories()).flatMap(c => [`/c/${c.id}`, ...c.types.map(t => `/c/${c.id}/${t.id}`)]), ...shop.listProducts({ max: 5000 }).map(p => `/p/${p.id}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${V.SITE}${encodeURI(u)}</loc></url>`).join('')}</urlset>`);
 });
 store.get('/robots.txt', (_req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /cart\nSitemap: ${V.SITE}/sitemap.xml\n`));

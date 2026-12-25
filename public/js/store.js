@@ -101,3 +101,53 @@ document.addEventListener('submit', async e => {
 });
 // An item is only added after a login that was started by adding to the bag.
 if (location.pathname === '/login' && !new URLSearchParams(location.search).has('reason')) sessionStorage.removeItem('pendingSku');
+
+/* ---- drop-down menu: hover with a mouse, tap on touch, Down and Esc on a keyboard ---- */
+const topBar = $('.top'), shade = $('.shade'), megaLinks = [...document.querySelectorAll('[data-mega]')];
+let menuTimer;
+const arrows = p => {
+  const x = $('#' + p.id + ' .track-x'), [prev, next] = p.querySelectorAll('[data-slide]');
+  prev.disabled = x.scrollLeft < 4;
+  next.disabled = x.scrollLeft + x.clientWidth > x.scrollWidth - 4;
+  prev.parentNode.style.visibility = prev.disabled && next.disabled ? 'hidden' : '';
+};
+function showMenu(link) {
+  clearTimeout(menuTimer);
+  for (const l of megaLinks) {
+    l.setAttribute('aria-expanded', l === link);
+    $('#' + l.dataset.mega).hidden = l !== link;
+  }
+  shade.classList.toggle('on', Boolean(link));
+  if (link) arrows($('#' + link.dataset.mega));
+}
+const menuSoon = (link, ms) => { clearTimeout(menuTimer); menuTimer = setTimeout(showMenu, ms, link); };
+const mouse = e => e.pointerType === 'mouse';
+topBar.addEventListener('pointerover', e => {
+  if (!mouse(e)) return;
+  const link = e.target.closest('.nav > a');
+  if (link) menuSoon(link.dataset.mega ? link : null, 90);
+  else if (e.target.closest('.mega')) clearTimeout(menuTimer);
+  else menuSoon(null, 200);
+});
+topBar.addEventListener('pointerleave', e => { if (mouse(e)) menuSoon(null, 200); });
+for (const link of megaLinks) {
+  const panel = $('#' + link.dataset.mega), track = panel.querySelector('.track-x');
+  let touch = false;
+  link.addEventListener('pointerdown', e => { touch = !mouse(e); });
+  link.addEventListener('click', e => { // first tap opens the menu, second tap opens the page
+    if (touch && panel.hidden) { e.preventDefault(); showMenu(link); }
+    touch = false;
+  });
+  link.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); showMenu(link); panel.querySelector('a').focus(); }
+  });
+  track.addEventListener('scroll', () => arrows(panel), { passive: true });
+  panel.querySelectorAll('[data-slide]').forEach(b => b.addEventListener('click', () =>
+    track.scrollBy({ left: b.dataset.slide * (track.firstElementChild.offsetWidth + 14), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })));
+}
+document.addEventListener('keydown', e => {
+  const open = megaLinks.find(l => l.getAttribute('aria-expanded') === 'true');
+  if (e.key === 'Escape' && open) { if ($('#' + open.dataset.mega).contains(document.activeElement)) open.focus(); showMenu(null); }
+});
+topBar.addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('.mega')) showMenu(null); });
+document.addEventListener('pointerdown', e => { if (!topBar.contains(e.target)) showMenu(null); });
