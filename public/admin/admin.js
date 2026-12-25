@@ -60,7 +60,7 @@ async function submit(e, fn) {
   e.preventDefault();
   const btn = $('.btn.dark', e.target), err = $('.error', e.target);
   btn.disabled = true; err.textContent = '';
-  try { await fn(e.target); } catch (x) { err.textContent = x.message; }
+  try { await fn(e.target); } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'center' }); }
   btn.disabled = false;
 }
 
@@ -70,7 +70,7 @@ const pages = {
     const d = await load('/dashboard');
     handlers.sampleOk = async () => { await api('POST', '/sample-ok'); render(); };
     return html`${head('Overview')}
-      ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
+      ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory. On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
       ${!d.mailReady && html`<div class="note"><span><b>Email is not set up.</b> Verification codes only show in the server window until the SMTP settings are filled in.</span></div>`}
       <div class="stats"><a href="#/orders"><b>${d.open}</b>Orders to deliver</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
       <h2>Low stock</h2>${table(['Item', 'Size', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}
@@ -106,7 +106,7 @@ const pages = {
     };
     return html`${head('Inventory', html`${findBox}<a class="btn" href="#/inventory${low ? '' : '?low'}">${low ? 'Show all' : 'Show low stock only'}</a>`)}
       <p class="muted" style="margin-bottom:12px">You get a notification when a size falls to its “Alert at” number.</p>
-      ${table(['SKU', 'Item', 'Category', 'Size', 'Colour', 'Stock', 'Alert at', 'Updated', ''], list.map(i => html`<tr class="${on(i.stock <= i.low_stock_at, 'low')}"><td class="nowrap">${i.sku}</td><td>${i.name}</td><td>${i.category}</td><td>${i.size}</td><td>${i.color}</td><td><input type="number" min="0" name="stock" value="${i.stock}" aria-label="Stock"></td><td><input type="number" min="0" name="low" value="${i.low_stock_at}" aria-label="Alert at"></td><td class="nowrap">${when(i.updated)}</td><td><button class="link" data-do="saveStock" data-id="${i.sku}">Save</button></td></tr>`), low ? 'Nothing is low right now.' : 'Add an item first.')}`;
+      <div class="inv">${table(['SKU', 'Item', 'Category', 'Size', 'Colour', 'Stock', 'Alert at', 'Updated', ''], list.map(i => html`<tr class="${on(i.stock <= i.low_stock_at, 'low')}"><td class="nowrap">${i.sku}</td><td>${i.name}</td><td>${i.category}</td><td>${i.size}</td><td>${i.color}</td><td><input type="number" min="0" name="stock" value="${i.stock}" aria-label="Stock"></td><td><input type="number" min="0" name="low" value="${i.low_stock_at}" aria-label="Alert at"></td><td class="nowrap">${when(i.updated)}</td><td><button class="link" data-do="saveStock" data-id="${i.sku}">Save</button></td></tr>`), low ? 'Nothing is low right now.' : 'Add an item first.')}</div>`;
   },
 
   async categories() {
@@ -263,6 +263,26 @@ function itemForm(p, cats, types) {
 }
 
 /* ---- frame and routing ---- */
+// On phones, wide tables show each row as a card: name every cell after its column. The layout is in admin.css.
+function cards(main) {
+  main.querySelectorAll('table').forEach(t => {
+    const cols = [...t.querySelectorAll('thead th')].map(h => h.textContent);
+    if (cols.length < 5 || t.closest('.db')) return;
+    t.classList.add('cards');
+    const title = Math.max(0, cols.indexOf(['Subject', 'Name', 'Item', 'Type'].find(n => cols.includes(n))));
+    t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => {
+      if (i === title) c.classList.add('title');
+      else if (['Photo', 'Cover'].includes(cols[i])) { c.classList.add('pic'); r.classList.add('haspic'); }
+      else if (cols[i]) c.dataset.label = cols[i];
+      else c.classList.add('do');
+    }));
+  });
+}
+function menu(open) {
+  $('.shell')?.classList.toggle('open', open);
+  $('.burger')?.setAttribute('aria-expanded', open);
+  document.body.classList.toggle('still', open);
+}
 const MENU = [['', 'Overview'], ['notifications', 'Notifications'], ['orders', 'Orders'], ['items', 'Items'], ['inventory', 'Inventory'], ['categories', 'Categories'], ['discounts', 'Discounts'], ['customers', 'Customers'], ['wishlists', 'Wishlists'], ['support', 'Customer support'], ['website', 'Website'], ['admins', 'Admins', 1], ['database', 'Database', 1]];
 let turn = 0;
 async function render() {
@@ -273,15 +293,16 @@ async function render() {
     const body = await (Object.hasOwn(pages, name || 'home') ? pages[name || 'home'] : pages.home)(id, query);
     if (mine !== turn) return;
     main.innerHTML = str(body);
+    cards(main);
     document.querySelectorAll('.side a').forEach(a => a.classList.toggle('on', a.dataset.p === name));
     refreshBadge();
   } catch (e) { if (me && mine === turn) main.innerHTML = str(html`<p class="error">${e.message}</p>`); }
 }
-const refreshBadge = async () => { try { const { unread } = await load('/notifications'), b = $('#unread'); if (b) { b.textContent = unread; b.hidden = !unread; } } catch { /* shown on next page load */ } };
+const refreshBadge = async () => { try { const { unread } = await load('/notifications'), b = $('#unread'); if (b) for (const x of [b, $('#unreadBar')]) { x.textContent = unread; x.hidden = !unread; } } catch { /* shown on next page load */ } };
 setInterval(() => { if (me) refreshBadge(); }, 30000);
 
 function frame() {
-  app.innerHTML = str(html`<div class="shell"><nav class="side" aria-label="Admin"><img src="/images/logo-light.png" alt="Bansal Garments">${MENU.filter(m => !m[2] || me.role === 'owner').map(([p, l]) => html`<a href="#/${p}" data-p="${p}">${l}${p === 'notifications' && html`<i id="unread" hidden></i>`}</a>`)}
+  app.innerHTML = str(html`<div class="shell"><header class="bar"><button class="burger" data-do="menu" aria-expanded="false" aria-controls="side"><span class="lines"></span>Menu<i id="unreadBar" hidden></i></button><a href="#/"><img src="/images/logo-light.png" alt="Bansal Garments"></a></header><div class="shade" data-do="menu"></div><nav class="side" id="side" aria-label="Admin"><img src="/images/logo-light.png" alt="Bansal Garments">${MENU.filter(m => !m[2] || me.role === 'owner').map(([p, l]) => html`<a href="#/${p}" data-p="${p}">${l}${p === 'notifications' && html`<i id="unread" hidden></i>`}</a>`)}
     <div class="who">${me.name}<br><button class="link" data-do="password">Change password</button><br><button class="link" data-do="logout">Log out</button></div></nav><main></main></div>`);
   render();
 }
@@ -296,13 +317,16 @@ async function start() {
 }
 const common = {
   close: () => dlg.close(),
-  logout: async () => { await api('POST', '/logout'); me = null; location.hash = ''; start(); },
-  password: () => openForm(html`<h1>Change password</h1>${f('current', 'Current password', '', { type: 'password', ac: 'current-password' })}${f('password', 'New password (10 characters or more)', '', { type: 'password', ac: 'new-password' })}${acts('Change password')}`, d => api('POST', '/password', d)),
+  menu: () => menu(!$('.shell').classList.contains('open')),
+  logout: async () => { await api('POST', '/logout'); menu(false); me = null; location.hash = ''; start(); },
+  password: () => { menu(false); openForm(html`<h1>Change password</h1>${f('current', 'Current password', '', { type: 'password', ac: 'current-password' })}${f('password', 'New password (10 characters or more)', '', { type: 'password', ac: 'new-password' })}${acts('Change password')}`, d => api('POST', '/password', d)); },
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-do]'); if (!b) return;
   try { await (handlers[b.dataset.do] || common[b.dataset.do])?.(b.dataset.id, b); } catch (x) { toast(x.message); }
 });
+document.addEventListener('click', e => { if (e.target.closest('.side a')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.shell.open')) { menu(false); $('.burger').focus(); } });
 document.addEventListener('submit', e => { const n = e.target.dataset.form; if (n) submit(e, handlers[n]); });
 document.addEventListener('change', async e => {
   const t = e.target; if (!t.dataset.toggle) return;
@@ -313,5 +337,5 @@ document.addEventListener('input', e => {
   const q = e.target.value.toLowerCase();
   document.querySelectorAll('main tbody tr').forEach(r => r.hidden = !r.textContent.toLowerCase().includes(q));
 });
-addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (me) render(); });
+addEventListener('hashchange', () => { if (dlg.open) dlg.close(); menu(false); scrollTo(0, 0); if (me) render(); });
 start().catch(e => { app.textContent = e.message; });
