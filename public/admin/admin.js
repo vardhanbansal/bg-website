@@ -93,7 +93,7 @@ const pages = {
       await api('DELETE', '/products/' + id); toast('Item deleted'); render();
     };
     return html`${head('Items', html`${findBox}<button class="btn dark" data-do="add">Add item</button>`)}
-      ${table(['Photo', 'Name', 'Category', 'Type', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td>${p.category}</td><td>${p.type}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
+      ${table(['Photo', 'Name', 'SKU', 'Category', 'Type', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td class="skus">${p.skus.map(s => html`<span>${s}</span>`)}</td><td>${p.category}</td><td>${p.type}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
       <td><input type="checkbox" data-toggle="/products/${p.id}" aria-label="Show ${p.name} on website" ${on(p.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${p.id}">Edit</button> &nbsp; <button class="link red" data-do="del" data-id="${p.id}">Delete</button></td></tr>`), 'No items yet. Add your first one.')}`;
   },
 
@@ -232,16 +232,16 @@ const pages = {
 /* ---- item form ---- */
 function itemForm(p, cats, types) {
   let images = p ? p.images.map(i => i.path) : [];
-  const row = v => html`<div class="vrow" data-sku="${v?.sku}" data-was="${v?.stock}"><input name="v_size" value="${v?.size}" required aria-label="Size" placeholder="M"><input name="v_color" value="${v?.color ?? 'As shown'}" required aria-label="Colour"><input name="v_stock" type="number" min="0" value="${v?.stock ?? 0}" required aria-label="Stock"><input name="v_low" type="number" min="0" value="${v?.low_stock_at ?? 3}" required aria-label="Alert at"><button type="button" class="link red" data-row aria-label="Remove size">Remove</button></div>`;
+  const row = v => html`<div class="vrow" data-sku="${v?.sku}" data-was="${v?.stock}"><input name="v_sku" value="${v?.sku}" maxlength="40" aria-label="SKU" placeholder="Automatic"><input name="v_size" value="${v?.size}" required aria-label="Size" placeholder="M"><input name="v_color" value="${v?.color ?? 'As shown'}" required aria-label="Colour"><input name="v_stock" type="number" min="0" value="${v?.stock ?? 0}" required aria-label="Stock"><input name="v_low" type="number" min="0" value="${v?.low_stock_at ?? 3}" required aria-label="Alert at"><button type="button" class="link red" data-row aria-label="Remove size">Remove</button></div>`;
   openForm(html`<h1>${p ? 'Edit item' : 'Add item'}</h1>${f('name', 'Name', p?.name)}<div class="two">${pick('category_id', 'Category', p?.category_id, cats.map(c => [c.id, c.name]))}${f('price', 'Price (₹)', p ? p.price / 100 : '', { type: 'number', min: 1, step: '0.01' })}</div>
     <label class="f">Type, for the drop-down menu<select name="subcategory_id"></select></label>
     <label class="f">Description<textarea name="description" rows="3">${p?.description}</textarea></label>
     <h2>Photos</h2><div class="photos" id="photos"></div><label class="f">Add photos (the first one is the main photo)<input type="file" accept="image/*" multiple id="files"></label>
-    <h2>Sizes and stock</h2><div id="rows"><div class="vrow vhead"><span>Size</span><span>Colour</span><span>Stock</span><span>Alert at</span><span></span></div>${(p ? p.variants : [null]).map(row)}</div><div><button type="button" class="link" id="addRow">Add another size</button></div>
+    <h2>Sizes, SKU and stock</h2><p class="muted">Each size has its own SKU and its own line in Inventory. Type your own code, or leave SKU empty to get one automatically.</p><div id="rows"><div class="vrow vhead"><span>SKU</span><span>Size</span><span>Colour</span><span>Stock</span><span>Alert at</span><span></span></div>${(p ? p.variants : [null]).map(row)}</div><div><button type="button" class="link" id="addRow">Add another size</button></div>
     ${check('visible', 'Show on website', p ? p.visible : true)}${acts('Save item')}`,
   (d, form) => api(p ? 'PUT' : 'POST', '/products' + (p ? '/' + p.id : ''), {
     name: d.name, category_id: d.category_id, subcategory_id: d.subcategory_id, price: d.price, description: d.description, visible: d.visible, images,
-    variants: [...form.querySelectorAll('.vrow:not(.vhead)')].map(r => ({ sku: r.dataset.sku || null, stock_was: r.dataset.was || null, size: $('[name=v_size]', r).value, color: $('[name=v_color]', r).value, stock: $('[name=v_stock]', r).value, low_stock_at: $('[name=v_low]', r).value })),
+    variants: [...form.querySelectorAll('.vrow:not(.vhead)')].map(r => ({ sku_was: r.dataset.sku || null, sku: $('[name=v_sku]', r).value, stock_was: r.dataset.was || null, size: $('[name=v_size]', r).value, color: $('[name=v_color]', r).value, stock: $('[name=v_stock]', r).value, low_stock_at: $('[name=v_low]', r).value })),
   }));
   const cat = $('[name=category_id]', dlg), listTypes = () => $('[name=subcategory_id]', dlg).innerHTML = str(html`<option value="">No type</option>${types.filter(t => t.category_id === cat.value).map(t => html`<option value="${t.id}" ${on(t.id === p?.subcategory_id, 'selected')}>${t.name}</option>`)}`);
   cat.onchange = listTypes; listTypes();

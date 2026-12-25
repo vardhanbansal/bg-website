@@ -31,7 +31,10 @@ export async function listProducts({ category, type, q, sort = 'new', max = 200,
   if (wishlistOf) { where.push('p.id IN (SELECT product_id FROM wishlist_items WHERE customer_id = ?)'); args.push(wishlistOf); }
   return await all(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.new} LIMIT ?`, ...args, max);
 }
-export const adminProducts = async () => await all(`${SELECT} WHERE p.archived = 0 ORDER BY p.created DESC, p.rowid DESC`);
+export async function adminProducts() {
+  const [list, skus] = await Promise.all([all(`${SELECT} WHERE p.archived = 0 ORDER BY p.created DESC, p.rowid DESC`), all('SELECT product_id, sku FROM variants ORDER BY position')]);
+  return list.map(p => ({ ...p, skus: skus.filter(s => s.product_id === p.id).map(s => s.sku) }));
+}
 
 export async function getProduct(id, { live = true } = {}) {
   const p = await get(`${SELECT} WHERE p.id = ? AND p.archived = 0 ${live ? 'AND ' + LIVE : ''}`, id);

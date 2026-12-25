@@ -96,6 +96,21 @@ const okImage = p => {
   if (typeof p !== 'string' || !/^\/(uploads|images)\/[\w.-]+$/.test(p)) throw new HttpError(400, 'That photo could not be used.');
   return p;
 };
+const cleanSku = v => {
+  const s = String(v ?? '').trim().toUpperCase();
+  if (s && !/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(s)) throw new HttpError(400, `SKU "${s.slice(0, 40)}" can only use letters, numbers, dots, dashes and underscores, up to 40 characters.`);
+  return s;
+};
+// For sizes saved without an SKU: BG-023-M, using the item's own number or the next free one.
+async function autoSku(productId, size, color) {
+  const taken = await all('SELECT sku, product_id FROM variants'), used = new Set(taken.map(t => t.sku.toUpperCase()));
+  const number = t => Number(/^BG-(\d{1,6})-/.exec(t.sku)?.[1] ?? 0);
+  const n = taken.filter(t => t.product_id === productId).map(number).find(Boolean) || Math.max(0, ...taken.map(number)) + 1;
+  const part = s => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 14) || 'X';
+  const base = `BG-${String(n).padStart(3, '0')}-${part(size)}`;
+  for (const s of [base, `${base}-${part(color)}`]) if (!used.has(s)) return s;
+  return `${base}-${newId().slice(0, 5).toUpperCase()}`;
+}
 async function saveProduct(id, b) {
   const name = text(b.name, 'Name'), price = paise(b.price, 'price'), desc = String(b.description ?? '').trim().slice(0, 3000);
   if (!await get('SELECT 1 FROM categories WHERE id = ?', String(b.category_id))) throw new HttpError(400, 'Choose a category.');
@@ -103,11 +118,13 @@ async function saveProduct(id, b) {
   if (type && !await get('SELECT 1 FROM subcategories WHERE id = ? AND category_id = ?', type, b.category_id)) throw new HttpError(400, 'That type belongs to another category. Choose the type again.');
   const images = (Array.isArray(b.images) ? b.images : []).slice(0, 10).map(okImage);
   const rows = (Array.isArray(b.variants) ? b.variants : []).map(v => ({
-    sku: v.sku ? String(v.sku) : null, size: text(v.size, 'Size', 30), color: text(v.color, 'Colour', 40),
+    was: v.sku_was ? String(v.sku_was) : null, sku: cleanSku(v.sku), size: text(v.size, 'Size', 30), color: text(v.color, 'Colour', 40),
     stock: int(v.stock, 'Stock', 0, 100000), low: int(v.low_stock_at, 'Alert level', 0, 100000),
   }));
   if (!rows.length) throw new HttpError(400, 'Add at least one size.');
   if (new Set(rows.map(r => `${r.size}|${r.color}`.toLowerCase())).size < rows.length) throw new HttpError(400, 'The same size and colour is listed twice.');
+  const typed = rows.map(r => r.sku).filter(Boolean);
+  if (new Set(typed).size < typed.length) throw new HttpError(400, 'Each size needs its own SKU. One is listed twice.');
   const isNew = !id;
   let oldImages = [];
   await tx(async () => {
@@ -121,21 +138,31 @@ async function saveProduct(id, b) {
     for (const [i, p] of images.entries()) await run('INSERT INTO product_images (id, product_id, path, position) VALUES (?, ?, ?, ?)', newId('i_'), id, p, i);
 
     const old = await all('SELECT sku, size FROM variants WHERE product_id = ?', id);
-    for (const r of rows) if (r.sku && !old.some(o => o.sku === r.sku)) throw new HttpError(409, 'The sizes changed in another window. Reload and try again.');
-    for (const o of old) if (!rows.some(r => r.sku === o.sku)) {
+    for (const r of rows) if (r.was && !old.some(o => o.sku === r.was)) throw new HttpError(409, 'The sizes changed in another window. Reload and try again.');
+    for (const o of old) if (!rows.some(r => r.was === o.sku)) {
       if (await get('SELECT 1 FROM order_items WHERE sku = ?', o.sku)) throw new HttpError(409, `Size ${o.size} is part of past orders, so it can't be removed. Set its stock to 0 instead.`);
       await run('DELETE FROM variants WHERE sku = ?', o.sku);
+    }
+    for (const r of rows) if (r.sku && r.sku !== r.was?.toUpperCase()) {
+      const other = await get('SELECT p.name, p.archived FROM variants v JOIN products p ON p.id = v.product_id WHERE UPPER(v.sku) = ?', r.sku);
+      if (other) throw new HttpError(409, `SKU ${r.sku} is already used by ${other.name}${other.archived ? ' (deleted, but in past orders)' : ''}.`);
     }
     // Park existing sizes first so two of them can swap names without clashing.
     await run("UPDATE variants SET size = size || '~' || sku WHERE product_id = ?", id);
     for (const [i, r] of rows.entries()) {
-      if (r.sku) {
-        await run('UPDATE variants SET size = ?, color = ?, position = ? WHERE sku = ?', r.size, r.color, i, r.sku);
+      if (r.was) {
+        let sku = r.was;
+        if (r.sku && r.sku !== r.was.toUpperCase()) { // renamed: move stock, bags and past orders to the new SKU
+          sku = r.sku;
+          await run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, r.size, r.color, i);
+          for (const table of ['inventory', 'cart_items', 'order_items']) await run(`UPDATE ${table} SET sku = ? WHERE sku = ?`, sku, r.was);
+          await run('DELETE FROM variants WHERE sku = ?', r.was);
+        } else await run('UPDATE variants SET size = ?, color = ?, position = ? WHERE sku = ?', r.size, r.color, i, sku);
         // Orders may have come in while the form was open: only touch stock the admin really edited.
-        const v = b.variants[i], cur = (await get('SELECT stock FROM inventory WHERE sku = ?', r.sku)).stock;
-        await setChecked(r.sku, r.stock === Number(v.stock_was) ? cur : r.stock, r.low, v.stock_was);
+        const v = b.variants[i], cur = (await get('SELECT stock FROM inventory WHERE sku = ?', sku)).stock;
+        await setChecked(sku, r.stock === Number(v.stock_was) ? cur : r.stock, r.low, v.stock_was);
       } else {
-        const sku = `BG-${newId().slice(0, 6).toUpperCase()}-${r.size.replace(/[^\w-]/g, '')}`;
+        const sku = r.sku || await autoSku(id, r.size, r.color);
         await run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, r.size, r.color, i);
         await run('INSERT INTO inventory (sku, stock, low_stock_at) VALUES (?, ?, ?)', sku, r.stock, r.low);
       }
