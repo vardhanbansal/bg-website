@@ -45,18 +45,22 @@ const toLogin = async (req, res) => res.redirect('/login?next=' + encodeURICompo
 /* ---- pages ---- */
 store.get('/', async (req, res) => {
   const [ctx, fresh, range] = await Promise.all([context(req), shop.listProducts({ max: 8 }), shop.priceRange()]);
+  const faqs = ctx.show.faq ? V.faqs(ctx.cats) : [];
   await page(req, res, ctx, {
     title: "Bansal Garments | Clothing shop in Farrukhnagar, Gurugram",
     description: "Men's, girls' and kids' wear from Bansal Garments in Main Bazaar, Farrukhnagar, Gurugram. Shop shirts, jeans, tops and jackets online or call 94162 15060.",
-    body: V.home(ctx, { fresh }),
-    jsonld: {
+    body: V.home(ctx, { fresh, faqs }),
+    jsonld: [{
       '@context': 'https://schema.org', '@type': 'ClothingStore', '@id': V.SITE + '/#shop', name: 'Bansal Garments',
       image: V.SITE + '/images/share.jpg', logo: V.SITE + '/images/logo-dark.png', url: V.SITE + '/', telephone: '+91-94162-15060',
       address: { '@type': 'PostalAddress', streetAddress: 'Main Bazaar', addressLocality: 'Farrukhnagar', addressRegion: 'Haryana', postalCode: '122506', addressCountry: 'IN' },
       openingHours: 'Mo-Su 09:00-20:00', areaServed: ['Farrukhnagar', 'Gurugram'], sameAs: [V.INSTA], hasMap: V.MAP,
       contactPoint: V.PHONES.map(([name, telephone]) => ({ '@type': 'ContactPoint', name, telephone, contactType: 'customer service' })),
       currenciesAccepted: 'INR', ...(range.low && { priceRange: `${rupees(range.low)} to ${rupees(range.high)}` }),
-    },
+    }, ...(faqs.length ? [{
+      '@context': 'https://schema.org', '@type': 'FAQPage',
+      mainEntity: faqs.map(([name, answer]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer } })),
+    }] : [])],
   });
 });
 store.get(['/c/:id', '/c/:id/:type'], async (req, res) => {
@@ -68,7 +72,7 @@ store.get(['/c/:id', '/c/:id/:type'], async (req, res) => {
   const sort = String(req.query.sort || 'new'), name = type ? `${cat.name}: ${type.name}` : cat.name;
   const list = await shop.listProducts({ category: cat.id, type: type?.id, sort });
   await page(req, res, ctx, {
-    title: `${name} | Bansal Garments, Farrukhnagar`, description: `${V.about(cat, type, list)} Cash on delivery.`,
+    title: `${name} | Bansal Garments, Farrukhnagar`, description: `${V.about(cat, type, list)} Order online and collect from the shop.`,
     body: V.listing(ctx, { cat, type, list, sort }), image: list.find(p => p.image)?.image,
     jsonld: crumbs([cat.name, `/c/${cat.id}`], ...(type ? [[type.name, `/c/${cat.id}/${type.id}`]] : [])),
   });
@@ -83,7 +87,7 @@ store.get('/p/:id', async (req, res) => {
     image: p.images[0]?.path,
     jsonld: [crumbs([p.category, `/c/${p.category_id}`], ...(p.type_visible === 1 ? [[p.type, `/c/${p.category_id}/${p.subcategory_id}`]] : []), [p.name, `/p/${p.id}`]), {
       '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description, image: p.images.map(i => V.SITE + i.path),
-      offers: { '@type': 'Offer', priceCurrency: 'INR', price: (shop.salePrice(p) / 100).toFixed(2), availability: `https://schema.org/${p.stock > 0 ? 'InStock' : 'OutOfStock'}`, url: `${V.SITE}/p/${p.id}`, seller: { '@id': V.SITE + '/#shop' } },
+      offers: { '@type': 'Offer', priceCurrency: 'INR', price: (shop.salePrice(p) / 100).toFixed(2), availability: `https://schema.org/${p.stock > 0 ? 'InStock' : 'OutOfStock'}`, url: `${V.SITE}/p/${p.id}`, availableDeliveryMethod: 'https://schema.org/OnSitePickup', seller: { '@id': V.SITE + '/#shop' } },
     }],
   });
 });
@@ -119,11 +123,11 @@ store.get('/checkout', async (req, res) => {
 store.get('/account', async (req, res) => {
   if (!req.user) return toLogin(req, res);
   const ctx = await context(req);
-  await page(req, res, ctx, { title: 'My account | Bansal Garments', noindex: true, body: V.account(ctx, { orders: await all('SELECT * FROM orders WHERE customer_id = ? ORDER BY created DESC', req.user.id) }) });
+  await page(req, res, ctx, { title: 'My account | Bansal Garments', noindex: true, body: V.account(ctx, { orders: (await all('SELECT * FROM orders WHERE customer_id = ? ORDER BY created DESC', req.user.id)).map(shop.shown) }) });
 });
 store.get('/orders/:id', async (req, res) => {
   if (!req.user) return toLogin(req, res);
-  const o = await shop.getOrder(req.params.id);
+  const o = shop.shown(await shop.getOrder(req.params.id));
   if (!o || o.customer_id !== req.user.id) throw new HttpError(404, 'We could not find that order.');
   const ctx = await context(req);
   await page(req, res, ctx, { title: `Order ${o.id} | Bansal Garments`, noindex: true, body: V.order(ctx, o, 'new' in req.query) });
@@ -219,12 +223,7 @@ store.post('/api/wishlist', async (req, res) => {
 store.post('/api/orders', async (req, res) => {
   const b = req.body, user = needUser(req);
   await auth.limit('order:' + user.id, 10, 3600);
-  const zip = String(b.zip ?? '').trim();
-  if (!/^[1-9]\d{5}$/.test(zip)) throw new HttpError(400, 'Enter a 6-digit PIN code.');
-  const id = await shop.placeOrder(user, {
-    recipient: text(b.recipient, 'Full name'), phone: phone(b.phone), street: text(b.street, 'Address', 250),
-    city: text(b.city, 'City'), state: text(b.state, 'State'), zip,
-  }, Number(b.total));
+  const id = await shop.placeOrder(user, { recipient: text(b.recipient, 'Full name'), phone: phone(b.phone) }, Number(b.total));
   res.json({ id });
 });
 store.post('/api/support', async (req, res) => {

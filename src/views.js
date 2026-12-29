@@ -69,7 +69,7 @@ ${show.announcement && announcement && html`<p class="notice-bar">${announcement
   <div class="foot-in">
     <img src="/images/logo-light.png" width="900" height="450" alt="Bansal Garments" loading="lazy">
     <div><h2>Shop</h2>${nav}</div>
-    <div><h2>Help</h2>${show.support && html`<a href="/support">Customer support</a>`}<a href="/account">My orders</a><a href="/cart">Shopping bag</a></div>
+    <div><h2>Help</h2>${show.support && html`<a href="/support">Customer support</a>`}${show.faq && html`<a href="/#faq">Questions and answers</a>`}<a href="/account">My orders</a><a href="/cart">Shopping bag</a></div>
     <div><h2>Visit us</h2><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506</p><p>Open daily, 9 AM to 8 PM</p><a href="${MAP}" target="_blank" rel="noopener">Get directions</a></div>
     <div><h2>Contact</h2>${PHONES.map(([n, t, d]) => html`<a href="tel:${t}">${d}<small>${n}</small></a>`)}<a href="${INSTA}" target="_blank" rel="noopener">Instagram</a></div>
   </div>
@@ -95,7 +95,17 @@ export const tile = ctx => p => html`<article class="tile">
 </article>`;
 const grid = (ctx, list) => html`<div class="grid">${list.map(tile(ctx))}</div>`;
 
-export function home(ctx, { fresh }) {
+// Shown on the home page and given to search engines and AI assistants, so both always match.
+export const faqs = cats => [
+  ['Where is Bansal Garments?', 'Bansal Garments is in Main Bazaar, Farrukhnagar, Gurugram, Haryana 122506. The shop is open daily, 9 AM to 8 PM.'],
+  ['What does Bansal Garments sell?', `We sell clothes for men, girls and kids. Our online categories are ${andList(cats.map(c => c.name))}.`],
+  ['Do you deliver?', 'Delivery is not available at the moment. You can order online and collect your order from our shop in Main Bazaar, Farrukhnagar.'],
+  ['How do I order online?', 'Add items to your bag, log in with your email address and place your order. Your order page shows when it is ready to collect.'],
+  ['How do I pay?', 'Pay at the shop when you collect your order.'],
+  ['Can I return or exchange an item?', 'Items can be exchanged at our shop. We do not offer refunds. For help with an exchange, call 94162 15060.'],
+].filter(([q]) => cats.length || !q.startsWith('What does'));
+
+export function home(ctx, { fresh, faqs }) {
   const { show, cats } = ctx;
   const has = id => cats.some(c => c.id === id);
   const link = id => has(id) ? `/c/${id}` : '/search';
@@ -114,6 +124,7 @@ ${show.season && (has('kids-winter') || has('kids-summer')) && html`<section cla
 </section>`}
 ${show.about && html`<section class="about"><img src="/images/monogram-dark.png" width="480" height="341" alt="" loading="lazy"><div><h2>A family shop in Main Bazaar</h2>
   <p>Bansal Garments sells men's, girls' and kids' wear in Farrukhnagar, with new stock every season and fair prices for every budget.</p></div></section>`}
+${faqs.length > 0 && html`<section class="block faq" id="faq"><h2>Questions and answers</h2>${faqs.map(([q, a]) => html`<details><summary>${q}</summary><p>${a}</p></details>`)}</section>`}
 ${show.contact && html`<section class="block visit" id="contact"><h2>Contact us</h2><div class="visit-in">
   <div><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506</p><p>Open daily, 9 AM to 8 PM</p><a class="btn" href="${MAP}" target="_blank" rel="noopener">Get directions</a> <a class="btn" href="${INSTA}" target="_blank" rel="noopener">Instagram</a></div>
   ${PHONES.map(([n, t, d]) => html`<div><p><b>${n}</b><br>${d}</p><a class="btn" href="tel:${t}">Call</a> <a class="btn" href="https://wa.me/${t.slice(1)}" target="_blank" rel="noopener">WhatsApp</a></div>`)}
@@ -131,7 +142,7 @@ export function about(cat, type, list) {
 export const listing = (ctx, { cat, type, list, sort }) => html`<section class="block page">
   <div class="list-head"><h1>${type ? type.name : cat.name}</h1><span>${list.length} ${list.length === 1 ? 'item' : 'items'}</span>
   <form action="/c/${cat.id}${type && `/${type.id}`}"><label>Sort by <select name="sort" data-autosubmit>${[['new', 'Newest'], ['low', 'Price: low to high'], ['high', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${v === sort && raw('selected')}>${l}</option>`)}</select></label></form></div>
-  <p class="intro">${about(cat, type, list)} Pay in cash on delivery, or visit us in Main Bazaar any day from 9 AM to 8 PM.</p>
+  <p class="intro">${about(cat, type, list)} Order online and pay when you collect from our shop in Main Bazaar, open daily from 9 AM to 8 PM.</p>
   ${cat.types.length > 0 && html`<nav class="chips" aria-label="Types"><a href="/c/${cat.id}" ${!type && raw('aria-current="page"')}>All</a>${cat.types.map(t => html`<a href="/c/${cat.id}/${t.id}" ${type?.id === t.id && raw('aria-current="page"')}>${t.name}</a>`)}</nav>`}
   ${list.length ? grid(ctx, list) : html`<p class="empty">There is nothing in this category yet. New stock arrives every season.</p>`}
 </section>`;
@@ -157,7 +168,8 @@ export const product = (ctx, p, related) => html`<div class="pdp">
     </form>
     ${ctx.show.wishlist && html`<button class="btn wide" data-wish="${p.id}" data-text aria-pressed="${ctx.wished.has(p.id) ? 'true' : 'false'}">${ctx.wished.has(p.id) ? 'Saved to wishlist' : 'Save to wishlist'}</button>`}
     ${p.description && html`<h2>Details</h2><p class="desc">${p.description}</p>`}
-    <h2>Delivery and payment</h2><p>Pay in cash when your order arrives.</p>
+    <h2>Collection and payment</h2><p>Order online, then collect and pay at our shop in Main Bazaar, Farrukhnagar. Delivery is not available at the moment.</p>
+    <h2>Exchanges</h2><p>Items can be exchanged at our shop. We do not offer refunds.</p>
   </div></div>
   ${related.length > 0 && html`<section class="block"><h2>More in ${p.category}</h2>${grid(ctx, related)}</section>`}`;
 
@@ -167,7 +179,7 @@ export const wishlist = (ctx, list) => html`<section class="block page"><h1>Wish
 
 const totals = c => html`<dl class="totals"><div><dt>Subtotal</dt><dd>${rupees(c.subtotal)}</dd></div>
   ${c.discount > 0 && html`<div><dt>Discount</dt><dd>−${rupees(c.discount)}</dd></div>`}
-  <div><dt>Delivery</dt><dd>${c.shipping ? rupees(c.shipping) : 'Free'}</dd></div>
+  ${c.shipping > 0 && html`<div><dt>Delivery</dt><dd>${rupees(c.shipping)}</dd></div>`}
   <div class="sum"><dt>Total</dt><dd>${rupees(c.total)}</dd></div></dl>`;
 
 export const cart = (ctx, c) => html`<section class="block page narrow"><h1>Shopping bag</h1>
@@ -191,13 +203,11 @@ export const login = (ctx, { next, reason }) => html`<section class="auth"><img 
     <button class="btn dark wide">Verify and log in</button><p class="error" role="alert"></p><button type="button" class="link" id="again">Use another email or get a new code</button></form></section>`;
 
 export const checkout = (ctx, c) => html`<section class="block page narrow"><h1>Check out</h1><div class="split">
-  <form id="checkout" class="stack" data-total="${c.total}"><h2>Delivery address</h2>
+  <form id="checkout" class="stack" data-total="${c.total}"><h2>Your details</h2>
     ${field('recipient', 'Full name', { value: ctx.user.name, ac: 'name' })}
     ${field('phone', 'Mobile number', { ...PHONE, value: ctx.user.phone })}
-    ${field('street', 'House number, street and area', { ac: 'street-address', max: 250 })}
-    <div class="two">${field('city', 'City or town', { ac: 'address-level2' })}${field('zip', 'PIN code', { ac: 'postal-code', mode: 'numeric', max: 6, pattern: '[1-9][0-9]{5}', hint: '6-digit PIN code' })}</div>
-    ${field('state', 'State', { value: 'Haryana', ac: 'address-level1' })}
-    <h2>Payment</h2><p>Cash on delivery</p><button class="btn dark wide">Place order, ${rupees(c.total)}</button><p class="error" role="alert"></p></form>
+    <h2>Collect from our shop</h2><p>Bansal Garments, Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506<br>Open daily, 9 AM to 8 PM</p>
+    <p>Pay at the shop when you collect. Items can be exchanged, but not refunded.</p><button class="btn dark wide">Place order, ${rupees(c.total)}</button><p class="error" role="alert"></p></form>
   <aside><ul class="mini">${c.lines.map(l => html`<li>${l.qty} × ${l.name}, size ${l.size}<span>${rupees(l.price * l.qty)}</span></li>`)}</ul>${totals(c)}</aside></div></section>`;
 
 export const account = (ctx, { orders }) => html`<section class="block page narrow"><h1>My account</h1><div class="split">
@@ -209,7 +219,8 @@ export const order = (ctx, o, isNew) => html`<section class="block page narrow">
   <h1>${isNew ? 'Thank you, your order is placed' : `Order ${o.id}`}</h1><p class="muted">Order ${o.id}, placed ${date(o.created)}</p><div class="split">
   <div><h2>Status: ${o.status}</h2><ol class="track">${o.events.map(e => html`<li><b>${e.status}</b> ${date(e.created)}</li>`)}</ol>
   <h2>Items</h2><ul class="lines">${o.items.map(i => html`<li>${i.image ? html`<img src="${i.image}" alt="">` : html`<span class="noimg"></span>`}<div><h3>${i.name}</h3><p class="muted">Size ${i.size}, quantity ${i.qty}</p></div><p class="price">${rupees(i.unit_price * i.qty)}</p></li>`)}</ul></div>
-  <aside>${totals(o)}<p>${o.payment}</p><h2>Delivery to</h2><p>${o.recipient}<br>${o.street}<br>${o.city}, ${o.state} ${o.zip}<br>${o.phone}</p></aside></div></section>`;
+  <aside>${totals(o)}<p>${o.payment}</p>${o.street ? html`<h2>Delivery to</h2><p>${o.recipient}<br>${o.street}<br>${o.city}, ${o.state} ${o.zip}<br>${o.phone}</p>`
+    : html`<h2>Collect from our shop</h2><p>We'll show “Ready to collect” here once your order is ready.</p><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506<br>Open daily, 9 AM to 8 PM</p><p><a class="link" href="${MAP}" target="_blank" rel="noopener">Get directions</a></p><h2>Collected by</h2><p>${o.recipient}<br>${o.phone}</p>`}</aside></div></section>`;
 
 export const support = (ctx, tickets) => html`<section class="block page narrow"><h1>Customer support</h1><div class="split">
   <div><h2>Ask us a question</h2><form id="newTicket" class="stack">${field('name', 'Your name', { value: ctx.user?.name, ac: 'name' })}${field('email', 'Email address', { type: 'email', value: ctx.user?.email, ac: 'email', max: 200 })}${field('subject', 'What is it about?')}

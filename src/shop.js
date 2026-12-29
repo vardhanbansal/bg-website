@@ -4,6 +4,14 @@ import { all, get, run, tx, afterCommit, newId, now, setting, HttpError } from '
 import { sendNotice, production } from './mailer.js';
 
 export const STATUSES = ['Received', 'Ready to Ship', 'Shipped', 'On Transit', 'Delivered', 'Cancelled'];
+// Orders are collected from the shop and have no address. The database keeps its original status names;
+// people see these instead. Older orders with a delivery address are shown unchanged.
+const PICKUP = { 'Ready to Ship': 'Ready to collect', Delivered: 'Collected' };
+const PICKUP_STATUSES = ['Received', 'Ready to Ship', 'Delivered', 'Cancelled'];
+export const isPickup = o => !o.street;
+export const statusName = (o, s = o.status) => isPickup(o) && PICKUP[s] || s;
+export const statusChoices = o => (isPickup(o) ? PICKUP_STATUSES : STATUSES).map(s => statusName(o, s));
+export const shown = o => o && { ...o, status: statusName(o), ...(o.events && { events: o.events.map(e => ({ ...e, status: statusName(o, e.status) })) }) };
 
 // Best running discount for each product, worked out in SQL so every page agrees.
 const SELECT = `SELECT p.*, c.name AS category, t.name AS type, t.visible AS type_visible,
@@ -86,7 +94,6 @@ export async function cartOf(customerId) {
     cart.discount += (line.price - line.sale) * l.qty;
     if (!line.available) cart.problem = true;
   }
-  if (cart.lines.length) cart.shipping = Number(await setting('shipping_fee')) || 0;
   cart.total = cart.subtotal + cart.shipping - cart.discount;
   return cart;
 }
@@ -106,7 +113,7 @@ export async function putInCart(customerId, sku, qty, { add = false } = {}) {
 // On the live site nobody can order, and Google is kept out, until an admin confirms the sample prices.
 export const notOpenYet = async () => production && await setting('sample_data') === '1';
 
-export async function placeOrder(user, addr, seenTotal) {
+export async function placeOrder(user, contact, seenTotal) {
   if (await notOpenYet()) throw new HttpError(503, 'Online orders are not open yet. Please call the shop on 94162 15060.');
   const id = await tx(async () => {
     const cart = await cartOf(user.id);
@@ -116,9 +123,9 @@ export async function placeOrder(user, addr, seenTotal) {
     const d = new Date((now() + 19800) * 1000).toISOString().slice(2, 10).replaceAll('-', '');
     let id;
     do id = `BG-${d}-${randomInt(10000, 100000)}`; while (await get('SELECT 1 FROM orders WHERE id = ?', id));
-    await run(`INSERT INTO orders (id, customer_id, subtotal, shipping, tax, discount, total, email, phone, recipient, street, city, state, zip)
-      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, cart.subtotal, cart.shipping, cart.discount, cart.total,
-      user.email, addr.phone, addr.recipient, addr.street, addr.city, addr.state, addr.zip);
+    await run(`INSERT INTO orders (id, customer_id, subtotal, shipping, tax, discount, total, email, phone, recipient, street, city, state, zip, payment)
+      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, '', '', '', '', 'Pay at the shop')`, id, user.id, cart.subtotal, cart.shipping, cart.discount, cart.total,
+      user.email, contact.phone, contact.recipient);
     for (const l of cart.lines) {
       await run('INSERT INTO order_items (id, order_id, sku, name, size, color, qty, unit_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         newId('oi_'), id, l.sku, l.name, l.size, l.color, l.qty, l.price);
@@ -126,8 +133,8 @@ export async function placeOrder(user, addr, seenTotal) {
     }
     await run("INSERT INTO order_events (id, order_id, status) VALUES (?, ?, 'Received')", newId('e_'), id);
     await run('DELETE FROM cart_items WHERE customer_id = ?', user.id);
-    await run('UPDATE customers SET name = COALESCE(name, ?), phone = COALESCE(phone, ?) WHERE id = ?', addr.recipient, addr.phone, user.id);
-    await notify('order', `New order ${id} from ${addr.recipient}`, `#/orders/${id}`);
+    await run('UPDATE customers SET name = COALESCE(name, ?), phone = COALESCE(phone, ?) WHERE id = ?', contact.recipient, contact.phone, user.id);
+    await notify('order', `New order ${id} from ${contact.recipient}`, `#/orders/${id}`);
     return id;
   });
   return id;
@@ -142,14 +149,16 @@ export async function getOrder(id) {
   return o;
 }
 
-export async function setOrderStatus(id, status) {
-  if (!STATUSES.includes(status)) throw new HttpError(400, 'Unknown status.');
+// Takes the status as people see it.
+export async function setOrderStatus(id, name) {
   await tx(async () => {
     const o = await getOrder(id);
     if (!o) throw new HttpError(404, 'Order not found.');
+    const status = STATUSES.find(s => statusName(o, s) === name && statusChoices(o).includes(name));
+    if (!status) throw new HttpError(400, 'Unknown status.');
     if (o.status === status) return;
     if (o.status === 'Cancelled') throw new HttpError(409, 'A cancelled order cannot be reopened.');
-    if (o.status === 'Delivered' && status === 'Cancelled') throw new HttpError(409, 'A delivered order cannot be cancelled.');
+    if (o.status === 'Delivered' && status === 'Cancelled') throw new HttpError(409, `${isPickup(o) ? 'A collected' : 'A delivered'} order cannot be cancelled.`);
     await run('UPDATE orders SET status = ? WHERE id = ?', status, id);
     await run('INSERT INTO order_events (id, order_id, status) VALUES (?, ?, ?)', newId('e_'), id, status);
     if (status === 'Cancelled') for (const i of o.items) {

@@ -43,7 +43,7 @@ const table = (cols, rows, empty) => rows.length
   : html`<div class="panel none">${empty}</div>`;
 const head = (title, extra) => html`<div class="head"><h1>${title}</h1>${extra}</div>`;
 const findBox = html`<input type="search" placeholder="Filter this table" aria-label="Filter this table" data-filter>`;
-const status = s => html`<span class="${on(['Cancelled', 'Open'].includes(s), 'bad') || on(['Delivered', 'Answered'].includes(s), 'good')}">${s}</span>`;
+const status = s => html`<span class="${on(['Cancelled', 'Open'].includes(s), 'bad') || on(['Delivered', 'Collected', 'Answered'].includes(s), 'good')}">${s}</span>`;
 const f = (name, label, value, o = {}) => html`<label class="f">${label}<input name="${name}" type="${o.type || 'text'}" value="${value}" ${on(!o.optional, 'required')} ${o.min != null && html`min="${o.min}"`} ${o.max && html`max="${o.max}"`} ${o.step && html`step="${o.step}"`} autocomplete="${o.ac || 'off'}" ${on(o.readonly, 'readonly')}></label>`;
 const pick = (name, label, value, opts) => html`<label class="f">${label}<select name="${name}">${opts.map(([v, l]) => html`<option value="${v}" ${on(v === value, 'selected')}>${l}</option>`)}</select></label>`;
 const check = (name, label, v) => html`<label class="check"><input type="checkbox" name="${name}" ${on(v, 'checked')}> ${label}</label>`;
@@ -72,7 +72,7 @@ const pages = {
     return html`${head('Overview')}
       ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory. On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
       ${!d.mailReady && html`<div class="note"><span><b>Email is not set up.</b> Verification codes only show in the server window until the SMTP settings are filled in.</span></div>`}
-      <div class="stats"><a href="#/orders"><b>${d.open}</b>Orders to deliver</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
+      <div class="stats"><a href="#/orders"><b>${d.open}</b>Open orders</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
       <h2>Low stock</h2>${table(['Item', 'Size', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}
       ${d.low.length > 0 && html`<p><a href="#/inventory?low">Update low stock</a></p>`}
       <h2>Latest orders</h2>${table(['Order', 'Placed', 'Customer', 'Status', '#Total'], d.recent.map(o => html`<tr><td><a href="#/orders/${o.id}">${o.id}</a></td><td>${when(o.created)}</td><td>${o.recipient}</td><td>${status(o.status)}</td><td class="num">${rs(o.total)}</td></tr>`), 'No orders yet.')}`;
@@ -153,7 +153,7 @@ const pages = {
   async orders(id) {
     if (!id) {
       const list = await load('/orders');
-      return html`${head('Orders', findBox)}${table(['Order', 'Placed', 'Customer', 'Phone', 'City', '#Items', '#Total', 'Status'], list.map(o => html`<tr><td class="nowrap"><a href="#/orders/${o.id}">${o.id}</a></td><td class="nowrap">${when(o.created)}</td><td>${o.recipient}</td><td>${o.phone}</td><td>${o.city}</td><td class="num">${o.items}</td><td class="num">${rs(o.total)}</td><td>${status(o.status)}</td></tr>`), 'No orders yet.')}`;
+      return html`${head('Orders', findBox)}${table(['Order', 'Placed', 'Customer', 'Phone', 'Collect or deliver', '#Items', '#Total', 'Status'], list.map(o => html`<tr><td class="nowrap"><a href="#/orders/${o.id}">${o.id}</a></td><td class="nowrap">${when(o.created)}</td><td>${o.recipient}</td><td>${o.phone}</td><td>${o.street ? `Deliver to ${o.city}` : 'Collect'}</td><td class="num">${o.items}</td><td class="num">${rs(o.total)}</td><td>${status(o.status)}</td></tr>`), 'No orders yet.')}`;
     }
     const o = await load('/orders/' + id);
     handlers.setStatus = async () => {
@@ -163,9 +163,9 @@ const pages = {
     };
     return html`${head('Order ' + o.id, html`<a class="btn" href="#/orders">All orders</a>`)}<div class="cols"><div>
       ${table(['Photo', 'Item', 'SKU', 'Size', 'Colour', '#Qty', '#Price', '#Amount'], o.items.map(i => html`<tr><td>${i.image && html`<img class="thumb" src="${i.image}" alt="">`}</td><td>${i.name}</td><td>${i.sku}</td><td>${i.size}</td><td>${i.color}</td><td class="num">${i.qty}</td><td class="num">${rs(i.unit_price)}</td><td class="num">${rs(i.unit_price * i.qty)}</td></tr>`), '')}
-      <h2>Payment</h2><div class="scroll"><table>${[['Subtotal', o.subtotal], ['Delivery', o.shipping], ['Tax', o.tax], ['Discount', -o.discount], ['Total', o.total]].map(([l, v]) => html`<tr><td>${l}</td><td class="num">${rs(v)}</td></tr>`)}<tr><td>Method</td><td class="num">${o.payment}</td></tr></table></div></div>
+      <h2>Payment</h2><div class="scroll"><table>${[['Subtotal', o.subtotal], ...(o.street ? [['Delivery', o.shipping]] : []), ['Tax', o.tax], ['Discount', -o.discount], ['Total', o.total]].map(([l, v]) => html`<tr><td>${l}</td><td class="num">${rs(v)}</td></tr>`)}<tr><td>Method</td><td class="num">${o.payment}</td></tr></table></div></div>
       <div><div class="panel"><h2>Status: ${o.status}</h2>${o.status !== 'Cancelled' && html`<div class="acts"><select id="st" aria-label="New status">${o.statuses.map(s => html`<option ${on(s === o.status, 'selected')}>${s}</option>`)}</select><button class="btn dark" data-do="setStatus">Update</button></div>`}<h2>History</h2>${o.events.map(e => html`<p>${e.status} <span class="muted">${when(e.created)}</span></p>`)}</div>
-      <div class="panel"><h2>Deliver to</h2><p>${o.recipient}<br>${o.street}<br>${o.city}, ${o.state} ${o.zip}</p><p><a href="tel:+91${o.phone}">${o.phone}</a><br><a href="mailto:${o.email}">${o.email}</a></p><p><a href="#/customers/${o.customer_id}">Customer details</a></p></div></div></div>`;
+      <div class="panel"><h2>${o.street ? 'Deliver to' : 'Collecting from the shop'}</h2><p>${o.recipient}${o.street && html`<br>${o.street}<br>${o.city}, ${o.state} ${o.zip}`}</p><p><a href="tel:+91${o.phone}">${o.phone}</a><br><a href="mailto:${o.email}">${o.email}</a></p><p><a href="#/customers/${o.customer_id}">Customer details</a></p></div></div></div>`;
   },
 
   async customers(id) {
@@ -208,7 +208,7 @@ const pages = {
     const list = (kind, rows) => html`<div class="panel toggles">${rows.map(s => html`<label>${s.name}<input type="checkbox" data-toggle="/website/${kind}/${s.id}" ${on(s.visible, 'checked')}></label>`)}</div>`;
     return html`${head('Website', html`<a class="btn" href="/" target="_blank">Open website</a>`)}<p class="muted">Switch anything off to hide it from the website. Nothing is deleted.</p>
       <div class="cols"><div><h2>Sections</h2>${list('sections', d.sections)}<h2>Categories</h2>${list('categories', d.categories)}<p class="muted" style="margin-top:8px">To hide a single item, use the switch under <a href="#/items">Items</a>.</p></div>
-      ${me.role === 'owner' && html`<div><h2>Settings</h2><form class="panel stack" data-form="onSettings">${f('announcement', 'Top message', d.settings.announcement, { optional: true })}${f('shipping_fee', 'Delivery charge per order (₹)', d.settings.shipping_fee / 100, { type: 'number', min: 0, step: '0.01' })}${f('alert_email', 'Send low stock and order alerts to', d.settings.alert_email, { type: 'email', optional: true })}${!d.mailReady && html`<p class="muted">Alerts show in this portal. They are also emailed once email is set up on the server.</p>`}<p class="error" role="alert"></p><button class="btn dark">Save settings</button></form></div>`}</div>`;
+      ${me.role === 'owner' && html`<div><h2>Settings</h2><form class="panel stack" data-form="onSettings">${f('announcement', 'Top message', d.settings.announcement, { optional: true })}${f('alert_email', 'Send low stock and order alerts to', d.settings.alert_email, { type: 'email', optional: true })}${!d.mailReady && html`<p class="muted">Alerts show in this portal. They are also emailed once email is set up on the server.</p>`}<p class="error" role="alert"></p><button class="btn dark">Save settings</button></form></div>`}</div>`;
   },
 
   async admins() {

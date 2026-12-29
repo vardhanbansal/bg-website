@@ -78,7 +78,7 @@ api.get('/dashboard', async (_req, res) => res.json({
   tickets: (await get("SELECT COUNT(*) n FROM support_tickets WHERE status = 'Open'")).n,
   customers: (await get('SELECT COUNT(*) n FROM customers WHERE verified = 1')).n,
   low: await all(`${LOW} AND n.stock <= n.low_stock_at ORDER BY n.stock, p.name LIMIT 10`),
-  recent: await all('SELECT id, created, recipient, status, total FROM orders ORDER BY created DESC LIMIT 8'),
+  recent: (await all('SELECT id, created, recipient, status, street, total FROM orders ORDER BY created DESC LIMIT 8')).map(shop.shown),
   sample: await setting('sample_data') === '1', mailReady,
 }));
 api.post('/sample-ok', async (_req, res) => { await setSetting('sample_data', '0'); res.json({ ok: true }); });
@@ -273,12 +273,15 @@ api.put('/discounts/:id', async (req, res) => { found((await run('UPDATE discoun
 api.delete('/discounts/:id', async (req, res) => { found((await run('DELETE FROM discounts WHERE id = ?', req.params.id)).changes); res.json({ ok: true }); });
 
 /* ---- orders, customers, wishlists ---- */
-api.get('/orders', async (_req, res) => res.json(await all('SELECT o.*, (SELECT SUM(qty) FROM order_items i WHERE i.order_id = o.id) AS items FROM orders o ORDER BY created DESC LIMIT 1000')));
-api.get('/orders/:id', async (req, res) => res.json({ ...found(await shop.getOrder(req.params.id)), statuses: shop.STATUSES }));
+api.get('/orders', async (_req, res) => res.json((await all('SELECT o.*, (SELECT SUM(qty) FROM order_items i WHERE i.order_id = o.id) AS items FROM orders o ORDER BY created DESC LIMIT 1000')).map(shop.shown)));
+api.get('/orders/:id', async (req, res) => {
+  const o = found(await shop.getOrder(req.params.id));
+  res.json({ ...shop.shown(o), statuses: shop.statusChoices(o) });
+});
 api.post('/orders/:id/status', async (req, res) => {
-  const before = found(await get('SELECT * FROM orders WHERE id = ?', req.params.id));
+  const before = shop.shown(found(await get('SELECT * FROM orders WHERE id = ?', req.params.id)));
   await shop.setOrderStatus(before.id, req.body.status);
-  if (before.status !== req.body.status) await sendNotice(before.email, `Order ${before.id}: ${req.body.status}`, `Hello ${before.recipient},\n\nYour Bansal Garments order ${before.id} is now: ${req.body.status}.`);
+  if (before.status !== req.body.status) await sendNotice(before.email, `Order ${before.id}: ${req.body.status}`, `Hello ${before.recipient},\n\nYour Bansal Garments order ${before.id} is now: ${req.body.status}.${req.body.status === 'Ready to collect' ? '\n\nCollect it and pay at Bansal Garments, Main Bazaar, Farrukhnagar. We are open daily, 9 AM to 8 PM.' : ''}`);
   res.json({ ok: true });
 });
 api.get('/customers', async (_req, res) => res.json(await all(`SELECT c.*,
@@ -290,7 +293,7 @@ const WISHES = `SELECT w.created, w.customer_id, c.name AS customer, c.email, c.
 api.get('/customers/:id', async (req, res) => {
   const c = found(await get('SELECT * FROM customers WHERE id = ?', req.params.id));
   res.json({ ...c,
-    orders: await all('SELECT id, created, status, total FROM orders WHERE customer_id = ? ORDER BY created DESC', c.id),
+    orders: (await all('SELECT id, created, status, street, total FROM orders WHERE customer_id = ? ORDER BY created DESC', c.id)).map(shop.shown),
     wishlist: await all(`${WISHES} WHERE w.customer_id = ? ORDER BY w.created DESC`, c.id), cart: (await shop.cartOf(c.id)).lines,
     tickets: await all('SELECT id, subject, status, updated FROM support_tickets WHERE customer_id = ? ORDER BY updated DESC', c.id),
   });
@@ -324,7 +327,7 @@ api.post('/support/:id/status', async (req, res) => {
 /* ---- website visibility and settings ---- */
 api.get('/website', async (_req, res) => res.json({
   sections: await all('SELECT * FROM site_sections ORDER BY position'), categories: await all('SELECT id, name, visible FROM categories ORDER BY position, name'),
-  settings: { announcement: await setting('announcement'), shipping_fee: await setting('shipping_fee'), alert_email: await setting('alert_email') }, mailReady,
+  settings: { announcement: await setting('announcement'), alert_email: await setting('alert_email') }, mailReady,
 }));
 api.patch('/website/:kind/:id', async (req, res) => {
   const table = { sections: 'site_sections', categories: 'categories' }[req.params.kind];
@@ -333,9 +336,8 @@ api.patch('/website/:kind/:id', async (req, res) => {
   res.json({ ok: true });
 });
 api.put('/settings', owner, async (req, res) => {
-  const b = req.body, fee = paise(b.shipping_fee, 'delivery charge', 0), mail = b.alert_email ? auth.normEmail(b.alert_email) : '';
+  const b = req.body, mail = b.alert_email ? auth.normEmail(b.alert_email) : '';
   await setSetting('announcement', String(b.announcement ?? '').trim().slice(0, 160));
-  await setSetting('shipping_fee', fee);
   await setSetting('alert_email', mail);
   res.json({ ok: true });
 });

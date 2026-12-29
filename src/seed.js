@@ -42,10 +42,10 @@ const SECTIONS = [
   ['contact', 'Shop address and phone numbers'],
   ['wishlist', 'Wishlist'],
   ['support', 'Customer support'],
+  ['faq', 'Questions and answers'],
 ];
 const SETTINGS = {
-  announcement: 'Cash on delivery available',
-  shipping_fee: '0',
+  announcement: 'Order online and collect from our shop in Farrukhnagar',
   alert_email: '',
   sample_data: '1',
 };

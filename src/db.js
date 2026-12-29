@@ -215,7 +215,7 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   until INTEGER NOT NULL
 );
 `;
-const VERSION = '2'; // raise this whenever SCHEMA changes
+const VERSION = '3'; // raise this whenever SCHEMA changes
 
 // Inside tx() every query joins the open transaction by itself.
 const current = new AsyncLocalStorage();
@@ -279,6 +279,9 @@ export const init = () => ready ??= (async () => {
   }
   await seed({ get, run, tx, newId });
   await seedTypes({ get, run, tx });
+  // Version 3: the shop does not deliver, so orders are collected.
+  await run("INSERT INTO site_sections (id, name, position) VALUES ('faq', 'Questions and answers', 9) ON CONFLICT DO NOTHING");
+  await run("UPDATE settings SET value = 'Order online and collect from our shop in Farrukhnagar' WHERE key = 'announcement' AND value = 'Cash on delivery available'");
   await setSetting('schema_version', VERSION);
 })().catch(e => { ready = undefined; throw e; });
 
