@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://bansalgarments.vercel.app/sitemap.xml

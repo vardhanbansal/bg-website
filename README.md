@@ -24,9 +24,9 @@ Copy `.env.example` to `.env` and fill in the SMTP lines. Until then the codes a
 | `data/shop.db` | The test database on your own computer. The online shop uses its own database on Turso. |
 | `src/db.js` | All table definitions. Raise `VERSION` after changing them. |
 | `netlify/functions/` | Runs the shop on Netlify, plus a daily clean-up |
+| `vercel.json` | Forwards the old Vercel address to the Netlify shop |
 | `src/store.js`, `src/views.js` | Website pages |
 | `src/admin.js`, `public/admin/` | Admin portal |
-| `index.html` | The old one-page website, still used by the live Vercel site. The new server does not use it. |
 
 ## Online
 Netlify runs the shop from the `shop-app` branch, and Turso holds the database and photos. These settings are entered in Netlify under Project configuration > Environment variables. Redeploy after changing them, and never put them in this repository.
