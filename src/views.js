@@ -49,6 +49,7 @@ ${show.announcement && announcement && html`<p class="notice-bar">${announcement
   <nav class="nav" aria-label="Categories">${cats.map(c => html`<a href="/c/${c.id}" ${active === c.id && raw('aria-current="page"')} ${c.types.length > 0 && html`data-mega="mega-${c.id}" aria-expanded="false" aria-controls="mega-${c.id}"`}>${c.name}</a>${mega(c)}`)}</nav>
   <a class="logo" href="/"><img src="/images/logo-dark.png" width="900" height="450" alt="Bansal Garments, home"></a>
   <div class="tools">
+    ${show.contact && html`<a class="contact-link" href="/#contact">Contact us</a>`}
     <a class="icon" href="/search" aria-label="Search">${I.search}</a>
     <a class="icon" href="${user ? '/account' : '/login'}" aria-label="${user ? 'My account' : 'Log in'}">${I.user}</a>
     ${show.wishlist && html`<a class="icon" href="/wishlist" aria-label="Wishlist">${I.heart}</a>`}
@@ -60,7 +61,7 @@ ${show.announcement && announcement && html`<p class="notice-bar">${announcement
   <button class="icon" data-close aria-label="Close menu">${I.close}</button>
   <nav>${cats.map(c => c.types.length ? html`<details name="cats"><summary>${c.name}</summary><a href="/c/${c.id}">All ${c.name}</a>${c.types.map(t => html`<a href="/c/${c.id}/${t.id}">${t.name}</a>`)}</details>` : html`<a href="/c/${c.id}">${c.name}</a>`)}</nav>
   <nav class="minor"><a href="${user ? '/account' : '/login'}">${user ? 'My account' : 'Log in'}</a>
-  ${show.wishlist && html`<a href="/wishlist">Wishlist</a>`}${show.support && html`<a href="/support">Customer support</a>`}</nav>
+  ${show.wishlist && html`<a href="/wishlist">Wishlist</a>`}${show.support && html`<a href="/support">Customer support</a>`}${show.contact && html`<a href="/#contact">Contact us</a>`}</nav>
 </dialog>
 <main id="main">${body}</main>
 <footer class="foot">
@@ -112,8 +113,8 @@ ${show.season && (has('kids-winter') || has('kids-summer')) && html`<section cla
 </section>`}
 ${show.about && html`<section class="about"><img src="/images/monogram-dark.png" width="480" height="341" alt="" loading="lazy"><div><h2>A family shop in Main Bazaar</h2>
   <p>Bansal Garments sells men's, girls' and kids' wear in Farrukhnagar, with new stock every season and fair prices for every budget.</p></div></section>`}
-${show.contact && html`<section class="block visit" id="contact"><h2>Visit or call the shop</h2><div class="visit-in">
-  <div><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506</p><p>Open daily, 9 AM to 8 PM</p><a class="btn" href="${MAP}" target="_blank" rel="noopener">Get directions</a></div>
+${show.contact && html`<section class="block visit" id="contact"><h2>Contact us</h2><div class="visit-in">
+  <div><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506</p><p>Open daily, 9 AM to 8 PM</p><a class="btn" href="${MAP}" target="_blank" rel="noopener">Get directions</a> <a class="btn" href="${INSTA}" target="_blank" rel="noopener">Instagram</a></div>
   ${PHONES.map(([n, t, d]) => html`<div><p><b>${n}</b><br>${d}</p><a class="btn" href="tel:${t}">Call</a> <a class="btn" href="https://wa.me/${t.slice(1)}" target="_blank" rel="noopener">WhatsApp</a></div>`)}
 </div></section>`}`;
 }
@@ -164,6 +165,7 @@ export const cart = (ctx, c) => html`<section class="block page narrow"><h1>Shop
     <div><h2><a href="/p/${l.product_id}">${l.name}</a></h2><p class="muted">Size ${l.size}</p>
     ${!l.available && html`<p class="error">${l.stock > 0 && l.price ? `Only ${l.stock} left. Lower the quantity.` : 'Sold out. Remove it to continue.'}</p>`}
     <p class="line-tools"><label>Qty <select data-qty="${l.sku}">${Array.from({ length: Math.max(Math.min(l.stock, 10), l.qty) }, (_, i) => html`<option ${i + 1 === l.qty && raw('selected')}>${i + 1}</option>`)}</select></label>
+    ${ctx.show.wishlist && html`<button class="link" data-to-wishlist="${l.sku}" aria-label="Move ${l.name}, size ${l.size}, to wishlist">Move to wishlist</button>`}
     <button class="link" data-remove="${l.sku}">Remove</button></p></div>
     <p class="price">${l.sale < l.price && html`<s>${rupees(l.price * l.qty)}</s> `}${rupees(l.sale * l.qty)}</p></li>`)}</ul>
   <aside>${totals(c)}${c.problem ? html`<p class="error">Fix the items marked in your bag to continue.</p>` : html`<a class="btn dark wide" href="/checkout">Check out</a>`}</aside></div>`

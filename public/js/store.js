@@ -46,10 +46,18 @@ document.addEventListener('click', async e => {
       quick.innerHTML = await r.text();
       quick.showModal();
     } else if (t.dataset.remove) { await api('DELETE', '/api/cart', { sku: t.dataset.remove }); location.reload(); }
+    else if (t.dataset.toWishlist) {
+      await api('POST', '/api/cart/to-wishlist', { sku: t.dataset.toWishlist });
+      sessionStorage.setItem('toast', 'Moved to your wishlist');
+      location.reload();
+    }
     else if (t.id === 'logout') { await api('POST', '/api/logout'); location.href = '/'; }
     else if (t.id === 'again') { $('#checkCode').hidden = true; $('#askCode').hidden = false; $('#askCode').email.focus(); }
   } catch (err) { toast(err.message); }
 });
+
+// On the home page "Contact us" only scrolls, so the phone menu has to be closed.
+$('#menu').addEventListener('click', e => { if (e.target.closest('a[href="/#contact"]')) $('#menu').close(); });
 
 document.addEventListener('change', async e => {
   const t = e.target;

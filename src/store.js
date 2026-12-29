@@ -183,6 +183,19 @@ store.delete('/api/cart', async (req, res) => {
   await run('DELETE FROM cart_items WHERE customer_id = ? AND sku = ?', needUser(req).id, String(req.body.sku));
   res.json({ count: await shop.cartCount(req.user.id) });
 });
+// Saves the item to the wishlist and takes it out of the bag, both or neither.
+store.post('/api/cart/to-wishlist', async (req, res) => {
+  const user = needUser(req), sku = String(req.body.sku);
+  await needSection('wishlist');
+  const line = await get('SELECT v.product_id FROM cart_items c JOIN variants v ON v.sku = c.sku WHERE c.customer_id = ? AND c.sku = ?', user.id, sku);
+  if (!line) throw new HttpError(404, 'This item is no longer in your bag.');
+  if (!await shop.getProduct(line.product_id)) throw new HttpError(404, 'This item is no longer available.');
+  await tx(async () => {
+    await run('INSERT INTO wishlist_items (customer_id, product_id) VALUES (?, ?) ON CONFLICT DO NOTHING', user.id, line.product_id);
+    await run('DELETE FROM cart_items WHERE customer_id = ? AND sku = ?', user.id, sku);
+  });
+  res.json({ count: await shop.cartCount(user.id) });
+});
 store.post('/api/wishlist', async (req, res) => {
   await needSection('wishlist');
   const p = await shop.getProduct(String(req.body.id));
