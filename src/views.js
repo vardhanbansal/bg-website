@@ -102,7 +102,7 @@ export const faqs = cats => [
   ['Do you deliver?', 'Delivery is not available at the moment. You can order online and collect your order from our shop in Main Bazaar, Farrukhnagar.'],
   ['How do I order online?', 'Add items to your bag, log in with your email address and place your order. Your order page shows when it is ready to collect.'],
   ['How do I pay?', 'Pay at the shop when you collect your order.'],
-  ['Can I return or exchange an item?', 'Items can be exchanged at our shop. We do not offer refunds. For help with an exchange, call 94162 15060.'],
+  ['Can I return or exchange an item?', 'Items can be exchanged at our shop within 3 days of collecting them. We do not offer refunds. For help with an exchange, call 94162 15060.'],
 ].filter(([q]) => cats.length || !q.startsWith('What does'));
 
 export function home(ctx, { fresh, faqs }) {
@@ -169,7 +169,7 @@ export const product = (ctx, p, related) => html`<div class="pdp">
     ${ctx.show.wishlist && html`<button class="btn wide" data-wish="${p.id}" data-text aria-pressed="${ctx.wished.has(p.id) ? 'true' : 'false'}">${ctx.wished.has(p.id) ? 'Saved to wishlist' : 'Save to wishlist'}</button>`}
     ${p.description && html`<h2>Details</h2><p class="desc">${p.description}</p>`}
     <h2>Collection and payment</h2><p>Order online, then collect and pay at our shop in Main Bazaar, Farrukhnagar. Delivery is not available at the moment.</p>
-    <h2>Exchanges</h2><p>Items can be exchanged at our shop. We do not offer refunds.</p>
+    <h2>Exchanges</h2><p>Items can be exchanged at our shop within 3 days of collecting them. We do not offer refunds.</p>
   </div></div>
   ${related.length > 0 && html`<section class="block"><h2>More in ${p.category}</h2>${grid(ctx, related)}</section>`}`;
 
@@ -207,7 +207,7 @@ export const checkout = (ctx, c) => html`<section class="block page narrow"><h1>
     ${field('recipient', 'Full name', { value: ctx.user.name, ac: 'name' })}
     ${field('phone', 'Mobile number', { ...PHONE, value: ctx.user.phone })}
     <h2>Collect from our shop</h2><p>Bansal Garments, Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506<br>Open daily, 9 AM to 8 PM</p>
-    <p>Pay at the shop when you collect. Items can be exchanged, but not refunded.</p><button class="btn dark wide">Place order, ${rupees(c.total)}</button><p class="error" role="alert"></p></form>
+    <p>Pay at the shop when you collect. Items can be exchanged within 3 days of collecting them, but not refunded.</p><button class="btn dark wide">Place order, ${rupees(c.total)}</button><p class="error" role="alert"></p></form>
   <aside><ul class="mini">${c.lines.map(l => html`<li>${l.qty} × ${l.name}, size ${l.size}<span>${rupees(l.price * l.qty)}</span></li>`)}</ul>${totals(c)}</aside></div></section>`;
 
 export const account = (ctx, { orders }) => html`<section class="block page narrow"><h1>My account</h1><div class="split">
