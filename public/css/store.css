@@ -69,6 +69,7 @@ button.add:hover{background:var(--ink);color:#fff}.add.out{color:var(--mid);font
 .visit-in{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;border-top:1px solid var(--line);padding-top:24px}.visit p{margin-bottom:14px}
 
 .list-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.list-head span{color:var(--mid)}.list-head form{margin-left:auto}
+.intro{max-width:70ch;color:var(--mid);margin-bottom:22px}
 select{border:0;border-bottom:1px solid var(--ink);background:#fff;padding:8px 4px}
 .search label{display:block;font-size:clamp(24px,2.5vw,34px);margin-bottom:16px}.search div{display:flex;max-width:640px}.search+.muted{margin:20px 0}.search{margin-bottom:28px}
 input:not([type=radio]),textarea{width:100%;border:1px solid #8f8b87;padding:12px;background:#fff}

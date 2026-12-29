@@ -7,7 +7,7 @@
     {
       "source": "/((?!googlefc4ca630c34176a2\\.html).*)",
       "destination": "https://bansalgarments.netlify.app/$1",
-      "permanent": false
+      "permanent": true
     }
   ]
 }

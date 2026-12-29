@@ -4,6 +4,7 @@ import { all, get, run, tx, newId, setting, HttpError } from './db.js';
 import * as auth from './auth.js';
 import * as shop from './shop.js';
 import * as V from './views.js';
+import { rupees } from './html.js';
 
 export const store = Router();
 store.use(auth.loadCustomer);
@@ -34,20 +35,27 @@ const page = async (req, res, ctx, opts) => {
   res.send(V.layout(ctx, { path: req.path, ...opts, noindex: opts.noindex || await shop.notOpenYet() }));
 };
 export const messagePage = async (req, res, title, body) => await page(req, res, await context(req), { title: `${title} | Bansal Garments`, noindex: true, body: V.message(title, body) });
+// Tells search engines where a page sits in the shop.
+const crumbs = (...steps) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [['Home', '/'], ...steps].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: V.SITE + path })),
+});
 const toLogin = async (req, res) => res.redirect('/login?next=' + encodeURIComponent(req.path));
 
 /* ---- pages ---- */
 store.get('/', async (req, res) => {
-  const ctx = await context(req);
+  const [ctx, fresh, range] = await Promise.all([context(req), shop.listProducts({ max: 8 }), shop.priceRange()]);
   await page(req, res, ctx, {
     title: "Bansal Garments | Clothing shop in Farrukhnagar, Gurugram",
     description: "Men's, girls' and kids' wear from Bansal Garments in Main Bazaar, Farrukhnagar, Gurugram. Shop shirts, jeans, tops and jackets online or call 94162 15060.",
-    body: V.home(ctx, { fresh: await shop.listProducts({ max: 8 }) }),
+    body: V.home(ctx, { fresh }),
     jsonld: {
-      '@context': 'https://schema.org', '@type': 'ClothingStore', name: 'Bansal Garments',
-      image: V.SITE + '/images/logo.png', url: V.SITE + '/', telephone: '+91-94162-15060',
+      '@context': 'https://schema.org', '@type': 'ClothingStore', '@id': V.SITE + '/#shop', name: 'Bansal Garments',
+      image: V.SITE + '/images/share.jpg', logo: V.SITE + '/images/logo-dark.png', url: V.SITE + '/', telephone: '+91-94162-15060',
       address: { '@type': 'PostalAddress', streetAddress: 'Main Bazaar', addressLocality: 'Farrukhnagar', addressRegion: 'Haryana', postalCode: '122506', addressCountry: 'IN' },
-      openingHours: 'Mo-Su 09:00-20:00', areaServed: ['Farrukhnagar', 'Gurugram'], sameAs: ['https://www.instagram.com/bg_bansal_garments_'],
+      openingHours: 'Mo-Su 09:00-20:00', areaServed: ['Farrukhnagar', 'Gurugram'], sameAs: [V.INSTA], hasMap: V.MAP,
+      contactPoint: V.PHONES.map(([name, telephone]) => ({ '@type': 'ContactPoint', name, telephone, contactType: 'customer service' })),
+      currenciesAccepted: 'INR', ...(range.low && { priceRange: `${rupees(range.low)} to ${rupees(range.high)}` }),
     },
   });
 });
@@ -58,9 +66,11 @@ store.get(['/c/:id', '/c/:id/:type'], async (req, res) => {
   const type = req.params.type ? cat.types.find(t => t.id === req.params.type) : null;
   if (req.params.type && !type) throw new HttpError(404, 'There is nothing of this type right now.');
   const sort = String(req.query.sort || 'new'), name = type ? `${cat.name}: ${type.name}` : cat.name;
+  const list = await shop.listProducts({ category: cat.id, type: type?.id, sort });
   await page(req, res, ctx, {
-    title: `${name} | Bansal Garments, Farrukhnagar`, description: `Shop ${name.toLowerCase()} at Bansal Garments, Main Bazaar, Farrukhnagar, Gurugram.`,
-    body: V.listing(ctx, { cat, type, list: await shop.listProducts({ category: cat.id, type: type?.id, sort }), sort }),
+    title: `${name} | Bansal Garments, Farrukhnagar`, description: `${V.about(cat, type, list)} Cash on delivery.`,
+    body: V.listing(ctx, { cat, type, list, sort }), image: list.find(p => p.image)?.image,
+    jsonld: crumbs([cat.name, `/c/${cat.id}`], ...(type ? [[type.name, `/c/${cat.id}/${type.id}`]] : [])),
   });
 });
 store.get('/p/:id', async (req, res) => {
@@ -70,10 +80,11 @@ store.get('/p/:id', async (req, res) => {
   await page(req, res, ctx, {
     title: `${p.name} | Bansal Garments`, description: `${p.description} Available at Bansal Garments, Farrukhnagar.`.trim(),
     body: V.product(ctx, p, (await shop.listProducts({ category: p.category_id, max: 5 })).filter(x => x.id !== p.id).slice(0, 4)),
-    jsonld: {
+    image: p.images[0]?.path,
+    jsonld: [crumbs([p.category, `/c/${p.category_id}`], ...(p.type_visible === 1 ? [[p.type, `/c/${p.category_id}/${p.subcategory_id}`]] : []), [p.name, `/p/${p.id}`]), {
       '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description, image: p.images.map(i => V.SITE + i.path),
-      offers: { '@type': 'Offer', priceCurrency: 'INR', price: (shop.salePrice(p) / 100).toFixed(2), availability: `https://schema.org/${p.stock > 0 ? 'InStock' : 'OutOfStock'}` },
-    },
+      offers: { '@type': 'Offer', priceCurrency: 'INR', price: (shop.salePrice(p) / 100).toFixed(2), availability: `https://schema.org/${p.stock > 0 ? 'InStock' : 'OutOfStock'}`, url: `${V.SITE}/p/${p.id}`, seller: { '@id': V.SITE + '/#shop' } },
+    }],
   });
 });
 store.get('/search', async (req, res) => {

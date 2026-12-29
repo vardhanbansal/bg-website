@@ -13,9 +13,9 @@ const I = {
   next: icon('<path d="m9.500 5 7 7-7 7"/>'),
   close: icon('<path d="m5 5 14 14M19 5 5 19"/>'),
 };
-const PHONES = [['Vinod Kumar Bansal', '+919416215060', '94162 15060'], ['Harsh Bansal', '+919354033746', '93540 33746']];
-const MAP = 'https://www.google.com/maps/search/?api=1&query=Bansal+Garments+Main+Bazaar+Farrukhnagar+Gurugram+122506';
-const INSTA = 'https://www.instagram.com/bg_bansal_garments_';
+export const PHONES = [['Vinod Kumar Bansal', '+919416215060', '94162 15060'], ['Harsh Bansal', '+919354033746', '93540 33746']];
+export const MAP = 'https://www.google.com/maps/search/?api=1&query=Bansal+Garments+Main+Bazaar+Farrukhnagar+Gurugram+122506';
+export const INSTA = 'https://www.instagram.com/bg_bansal_garments_';
 
 // Drop-down panel: item types on the left, sliding photo cards on the right.
 const mega = c => c.types.length > 0 && html`<div class="mega" id="mega-${c.id}" hidden>
@@ -24,7 +24,7 @@ const mega = c => c.types.length > 0 && html`<div class="mega" id="mega-${c.id}"
   <div class="mega-cards"><div class="arrows"><button data-slide="-1" aria-label="Previous photos">${I.prev}</button><button data-slide="1" aria-label="More photos">${I.next}</button></div>
   <div class="track-x">${c.types.filter(t => t.image).map(t => html`<a href="/c/${c.id}/${t.id}" tabindex="-1"><img src="${t.image}" alt="" loading="lazy"><span>${t.name}</span></a>`)}</div></div></div>`;
 
-export function layout(ctx, { title, description, path, body, noindex, jsonld }) {
+export function layout(ctx, { title, description, path, body, noindex, jsonld, image = '/images/share.jpg' }) {
   const { cats, show, user, bag, announcement, active } = ctx;
   const nav = cats.map(c => html`<a href="/c/${c.id}" ${active === c.id && raw('aria-current="page"')}>${c.name}</a>`);
   return '<!DOCTYPE html>\n' + html`<html lang="en"><head>
@@ -33,7 +33,8 @@ export function layout(ctx, { title, description, path, body, noindex, jsonld })
 ${description && html`<meta name="description" content="${description}">`}
 ${noindex ? raw('<meta name="robots" content="noindex">') : html`<link rel="canonical" href="${SITE}${path}">
 <meta property="og:type" content="website"><meta property="og:title" content="${title}">
-<meta property="og:description" content="${description}"><meta property="og:image" content="${SITE}/images/logo.png">
+<meta property="og:description" content="${description}"><meta property="og:image" content="${SITE}${image}">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="${SITE}${path}">`}
 <link rel="icon" href="/images/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,9 +120,18 @@ ${show.contact && html`<section class="block visit" id="contact"><h2>Contact us<
 </div></section>`}`;
 }
 
+// One or two plain sentences about a category, for visitors, search engines and AI assistants.
+const andList = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0];
+export function about(cat, type, list) {
+  const range = `${cat.name.toLowerCase()} range`;
+  const what = type ? `${type.name} from our ${range} at Bansal Garments in Farrukhnagar, Gurugram.`
+    : `The ${range} at Bansal Garments in Farrukhnagar, Gurugram${cat.types.length ? ` includes ${andList(cat.types.map(t => t.name.toLowerCase()))}` : ' changes every season'}.`;
+  return what + (list.length ? ` Prices start at ${rupees(Math.min(...list.map(salePrice)))}.` : '');
+}
 export const listing = (ctx, { cat, type, list, sort }) => html`<section class="block page">
   <div class="list-head"><h1>${type ? type.name : cat.name}</h1><span>${list.length} ${list.length === 1 ? 'item' : 'items'}</span>
   <form action="/c/${cat.id}${type && `/${type.id}`}"><label>Sort by <select name="sort" data-autosubmit>${[['new', 'Newest'], ['low', 'Price: low to high'], ['high', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${v === sort && raw('selected')}>${l}</option>`)}</select></label></form></div>
+  <p class="intro">${about(cat, type, list)} Pay in cash on delivery, or visit us in Main Bazaar any day from 9 AM to 8 PM.</p>
   ${cat.types.length > 0 && html`<nav class="chips" aria-label="Types"><a href="/c/${cat.id}" ${!type && raw('aria-current="page"')}>All</a>${cat.types.map(t => html`<a href="/c/${cat.id}/${t.id}" ${type?.id === t.id && raw('aria-current="page"')}>${t.name}</a>`)}</nav>`}
   ${list.length ? grid(ctx, list) : html`<p class="empty">There is nothing in this category yet. New stock arrives every season.</p>`}
 </section>`;
