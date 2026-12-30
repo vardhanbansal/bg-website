@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { all, get, run, tx, newId, setting, setSetting, HttpError } from './db.js';
 import * as auth from './auth.js';
 import * as shop from './shop.js';
+import * as sales from './sales.js';
 import { text } from './store.js';
 import { sendNotice, mailReady, production } from './mailer.js';
 
@@ -79,6 +80,7 @@ api.get('/dashboard', async (_req, res) => res.json({
   customers: (await get('SELECT COUNT(*) n FROM customers WHERE verified = 1')).n,
   low: await all(`${LOW} AND n.stock <= n.low_stock_at ORDER BY n.stock, p.name LIMIT 10`),
   recent: (await all('SELECT id, created, recipient, status, street, total FROM orders ORDER BY created DESC LIMIT 8')).map(shop.shown),
+  sold: await sales.totals(),
   sample: await setting('sample_data') === '1', mailReady,
 }));
 api.post('/sample-ok', async (_req, res) => { await setSetting('sample_data', '0'); res.json({ ok: true }); });
@@ -87,6 +89,15 @@ api.get('/notifications', async (_req, res) => res.json({
   list: await all('SELECT * FROM notifications ORDER BY created DESC, rowid DESC LIMIT 100'),
 }));
 api.post('/notifications/read', async (_req, res) => { await run('UPDATE notifications SET read = 1 WHERE read = 0'); res.json({ ok: true }); });
+
+/* ---- sales ---- */
+api.get('/sales', async (_req, res) => { const [totals, list] = await Promise.all([sales.totals(), sales.list()]); res.json({ totals, list }); });
+api.get('/sales/items', async (_req, res) => res.json(await sales.sellable()));
+api.post('/sales', async (req, res) => {
+  const lines = (Array.isArray(req.body.lines) ? req.body.lines : []).slice(0, 100).map(l => ({ sku: String(l.sku), qty: int(l.qty, 'Quantity', 1, 1000), price: paise(l.price, 'price') }));
+  res.json({ id: await sales.add(req.admin.id, req.body.channel, String(req.body.date ?? ''), lines) });
+});
+api.post('/sales/:id/cancel', async (req, res) => { await sales.cancel(req.params.id); res.json({ ok: true }); });
 
 /* ---- products ---- */
 api.get('/products', async (_req, res) => res.json(await shop.adminProducts()));
@@ -168,14 +179,14 @@ async function saveProduct(id, b) {
     const old = await all('SELECT sku, size FROM variants WHERE product_id = ?', id);
     for (const r of rows) if (r.was && !old.some(o => o.sku === r.was)) throw new HttpError(409, 'The sizes changed in another window. Reload and try again.');
     for (const o of old) if (!rows.some(r => r.was === o.sku)) {
-      if (await get('SELECT 1 FROM order_items WHERE sku = ?', o.sku)) throw new HttpError(409, `Size ${o.size} is part of past orders, so it can't be removed. Set its stock to 0 instead.`);
+      if (await get('SELECT 1 FROM order_items WHERE sku = ? UNION ALL SELECT 1 FROM sale_items WHERE sku = ?', o.sku, o.sku)) throw new HttpError(409, `Size ${o.size} is part of past orders or sales, so it can't be removed. Set its stock to 0 instead.`);
       await run('DELETE FROM variants WHERE sku = ?', o.sku);
     }
     for (const r of rows) if (r.sku && r.sku !== r.was?.toUpperCase()) {
       // The same SKU and size in another colour is fine: it gets the colour added when it is saved.
       if (!r.was && others.some(o => o.sku.toUpperCase() === r.sku && lower(o.size) === lower(r.size))) { r.like = r.sku; r.sku = ''; continue; }
       const other = await get('SELECT p.name, p.archived FROM variants v JOIN products p ON p.id = v.product_id WHERE UPPER(v.sku) = ?', r.sku);
-      if (other) throw new HttpError(409, `SKU ${r.sku} is already used by ${other.name}${other.archived ? ' (deleted, but in past orders)' : ''}.`);
+      if (other) throw new HttpError(409, `SKU ${r.sku} is already used by ${other.name}${other.archived ? ' (deleted, but in past orders or sales)' : ''}.`);
     }
     // Park existing sizes first so two of them can swap names without clashing.
     await run("UPDATE variants SET size = size || '~' || sku WHERE product_id = ?", id);
@@ -185,7 +196,7 @@ async function saveProduct(id, b) {
         if (r.sku && r.sku !== r.was.toUpperCase()) { // renamed: move stock, bags and past orders to the new SKU
           sku = r.sku;
           await run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, r.size, r.color, i);
-          for (const table of ['inventory', 'cart_items', 'order_items']) await run(`UPDATE ${table} SET sku = ? WHERE sku = ?`, sku, r.was);
+          for (const table of ['inventory', 'cart_items', 'order_items', 'sale_items']) await run(`UPDATE ${table} SET sku = ? WHERE sku = ?`, sku, r.was);
           await run('DELETE FROM variants WHERE sku = ?', r.was);
         } else await run('UPDATE variants SET size = ?, color = ?, position = ? WHERE sku = ?', r.size, r.color, i, sku);
         // Orders may have come in while the form was open: only touch stock the admin really edited.
@@ -212,8 +223,8 @@ api.put('/products/:id', async (req, res) => { found(await shop.getProduct(req.p
 api.patch('/products/:id', async (req, res) => { found((await run('UPDATE products SET visible = ? WHERE id = ?', flag(req.body.visible), req.params.id)).changes); res.json({ ok: true }); });
 api.delete('/products/:id', async (req, res) => {
   const p = found(await shop.getProduct(req.params.id, { live: false }));
-  if (await get('SELECT 1 FROM order_items JOIN variants USING (sku) WHERE product_id = ?', p.id)) {
-    await run('UPDATE products SET archived = 1, visible = 0 WHERE id = ?', p.id); // past orders still need it
+  if (await get('SELECT 1 FROM variants v WHERE v.product_id = ? AND (v.sku IN (SELECT sku FROM order_items) OR v.sku IN (SELECT sku FROM sale_items))', p.id)) {
+    await run('UPDATE products SET archived = 1, visible = 0 WHERE id = ?', p.id); // past orders and sales still need it
   } else {
     await run('DELETE FROM products WHERE id = ?', p.id);
     for (const i of p.images) await removeFile(i.path);
@@ -261,7 +272,7 @@ api.put('/categories/:id', async (req, res) => {
 api.delete('/categories/:id', async (req, res) => {
   const c = found(await get('SELECT * FROM categories WHERE id = ?', req.params.id));
   if (await get('SELECT 1 FROM products WHERE category_id = ? AND archived = 0', c.id)) throw new HttpError(409, 'Move or delete the items in this category first, or hide it instead.');
-  if (await get('SELECT 1 FROM products WHERE category_id = ?', c.id)) throw new HttpError(409, 'Past orders include items from this category, so it can only be hidden.');
+  if (await get('SELECT 1 FROM products WHERE category_id = ?', c.id)) throw new HttpError(409, 'Past orders or sales include items from this category, so it can only be hidden.');
   await run('DELETE FROM categories WHERE id = ?', c.id);
   if (c.cover) await removeFile(c.cover);
   res.json({ ok: true });

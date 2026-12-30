@@ -64,18 +64,36 @@ async function submit(e, fn) {
   btn.disabled = false;
 }
 
+const soldTable = rows => table(['Period', '#Shop counter', '#Online', '#Total'], rows.map(r => html`<tr><td>${r.label}</td><td class="num">${rs(r.counter)}</td><td class="num">${rs(r.online)}</td><td class="num"><b>${rs(r.total)}</b></td></tr>`), '');
+
 /* ---- pages ---- */
 const pages = {
   async home() {
     const d = await load('/dashboard');
     handlers.sampleOk = async () => { await api('POST', '/sample-ok'); render(); };
-    return html`${head('Overview')}
+    handlers.addSale = saleForm;
+    return html`${head('Overview', html`<button class="btn dark" data-do="addSale">Add sale</button>`)}
       ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory. On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
       ${!d.mailReady && html`<div class="note"><span><b>Email is not set up.</b> Verification codes only show in the server window until the SMTP settings are filled in.</span></div>`}
       <div class="stats"><a href="#/orders"><b>${d.open}</b>Open orders</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
+      <h2>Sales</h2>${soldTable(d.sold)}<p><a href="#/sales">See all sales</a></p>
       <h2>Low stock</h2>${table(['Item', 'Size', 'Colour', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td>${l.color}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}
       ${d.low.length > 0 && html`<p><a href="#/inventory?low">Update low stock</a></p>`}
       <h2>Latest orders</h2>${table(['Order', 'Placed', 'Customer', 'Status', '#Total'], d.recent.map(o => html`<tr><td><a href="#/orders/${o.id}">${o.id}</a></td><td>${when(o.created)}</td><td>${o.recipient}</td><td>${status(o.status)}</td><td class="num">${rs(o.total)}</td></tr>`), 'No orders yet.')}`;
+  },
+
+  async sales(_id, query) {
+    const { totals, list } = await load('/sales'), rows = query ? list.filter(s => s.channel === query) : list;
+    handlers.addSale = saleForm;
+    handlers.cancelSale = async id => {
+      if (!confirm('Cancel this sale? The items go back into stock and it no longer counts.')) return;
+      await api('POST', `/sales/${id}/cancel`); toast('Sale cancelled'); render();
+    };
+    const item = i => html`<div>${i.qty} × ${i.name}, ${i.size}${i.color !== 'As shown' && `, ${i.color}`}</div>`;
+    return html`${head('Sales', html`${findBox}<button class="btn dark" data-do="addSale">Add sale</button>`)}
+      ${soldTable(totals)}<p class="muted" style="margin:10px 0 18px">Website orders are added here by themselves, as online sales, when you mark them Collected. Don't add them again.</p>
+      <nav class="tabs" aria-label="Show">${[['', 'All'], ['counter', 'Shop counter'], ['online', 'Online']].map(([q, l]) => html`<a href="#/sales${q && '?' + q}" ${on((query || '') === q, 'aria-current="page"')}>${l}</a>`)}</nav>
+      ${table(['Sold on', 'Items', 'Sold at', 'Added by', '#Total', ''], rows.map(s => html`<tr class="${on(s.cancelled, 'gone')}"><td class="nowrap">${when(s.created)}</td><td><div>${s.items.map(item)}</div></td><td>${s.channel === 'counter' ? 'Shop counter' : 'Online'}</td><td>${s.website ? 'Website order' : s.admin}</td><td class="num">${rs(s.total)}</td><td class="nowrap">${s.website ? html`<a href="#/orders/${s.id}">Open order</a>` : s.cancelled ? 'Cancelled' : html`<button class="link red" data-do="cancelSale" data-id="${s.id}">Cancel sale</button>`}</td></tr>`), 'No sales here yet.')}`;
   },
 
   async notifications() {
@@ -230,6 +248,46 @@ const pages = {
   },
 };
 
+/* ---- sale form ---- */
+async function saleForm() {
+  const items = await load('/sales/items'), today = new Date(Date.now() + 19800e3).toISOString().slice(0, 10);
+  const label = i => `${i.name}, ${i.size}${i.color === 'As shown' ? '' : `, ${i.color}`}`;
+  openForm(html`<h1>Add sale</h1>
+    <fieldset class="ways"><legend>How was it sold?</legend><label><input type="radio" name="channel" value="counter" checked><span>Shop counter</span></label><label><input type="radio" name="channel" value="online"><span>Online</span></label></fieldset>
+    <label class="f">Find an item by name or SKU<input type="search" id="findItem" autocomplete="off" placeholder="Shirt, or BG-001-M"></label><div id="hits"></div>
+    <div id="lines"></div><p id="sum" role="status"></p>
+    ${f('date', 'Date of sale', today, { type: 'date', max: today })}${acts('Save sale')}`,
+  d => api('POST', '/sales', { channel: d.channel, date: d.date, lines: lines().map(r => ({ sku: r.dataset.sku, qty: $('[name=qty]', r).value, price: $('[name=price]', r).value })) }));
+  const find = $('#findItem'), hits = $('#hits'), box = $('#lines'), lines = () => [...box.children];
+  const search = () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? items.filter(i => words.every(w => `${i.sku} ${label(i)}`.toLowerCase().includes(w))).slice(0, 8) : [];
+  };
+  const sum = () => { $('#sum').innerHTML = str(lines().length ? html`Total: <b>${rs(lines().reduce((n, r) => n + Math.round($('[name=price]', r).value * 100) * $('[name=qty]', r).value, 0))}</b>` : html`<span class="muted">No items added yet.</span>`); };
+  const add = i => {
+    if (i.stock < 1) { $('.error', dlg).textContent = `${label(i)} has no stock. If you have it, correct the number under Inventory first.`; return; }
+    $('.error', dlg).textContent = '';
+    const had = lines().find(r => r.dataset.sku === i.sku);
+    if (had) { const q = $('[name=qty]', had); q.value = Math.min(Number(q.value) + 1, i.stock); }
+    else box.insertAdjacentHTML('beforeend', str(html`<div class="sline" data-sku="${i.sku}"><span>${label(i)}<small>${i.sku}, ${i.stock} in stock</small></span><label>Qty<input name="qty" type="number" min="1" max="${i.stock}" value="1" required></label><label>Price each (₹)<input name="price" type="number" min="1" step="0.01" value="${i.price / 100}" required></label><button type="button" class="link red" data-off aria-label="Remove ${label(i)}">Remove</button></div>`));
+    find.value = ''; hits.innerHTML = ''; find.focus(); sum();
+  };
+  find.oninput = () => { const found = search(); hits.innerHTML = str(found.length ? found.map(i => html`<button type="button" data-hit="${i.sku}"><span>${label(i)} <small>${i.sku}</small></span><span class="${on(i.stock < 1, 'bad')}">${i.stock} left</span></button>`) : find.value.trim() ? html`<p class="muted">Nothing found.</p>` : ''); };
+  // Enter picks the item instead of saving, which also suits a barcode scanner.
+  find.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const hit = items.find(i => i.sku.toLowerCase() === find.value.trim().toLowerCase()) || (search().length === 1 && search()[0]);
+    if (hit) add(hit);
+  };
+  dlg.firstChild.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.hit) add(items.find(i => i.sku === b.dataset.hit));
+    if ('off' in b.dataset) { b.closest('.sline').remove(); sum(); }
+  };
+  box.oninput = sum; sum(); find.focus();
+}
+
 /* ---- item form ---- */
 // base: the item that the new one is another colour of.
 function itemForm(p, cats, types, base) {
@@ -330,7 +388,7 @@ function menu(open) {
   $('.burger')?.setAttribute('aria-expanded', open);
   document.body.classList.toggle('still', open);
 }
-const MENU = [['', 'Overview'], ['notifications', 'Notifications'], ['orders', 'Orders'], ['items', 'Items'], ['inventory', 'Inventory'], ['categories', 'Categories'], ['discounts', 'Discounts'], ['customers', 'Customers'], ['wishlists', 'Wishlists'], ['support', 'Customer support'], ['website', 'Website'], ['admins', 'Admins', 1], ['database', 'Database', 1]];
+const MENU = [['', 'Overview'], ['notifications', 'Notifications'], ['sales', 'Sales'], ['orders', 'Orders'], ['items', 'Items'], ['inventory', 'Inventory'], ['categories', 'Categories'], ['discounts', 'Discounts'], ['customers', 'Customers'], ['wishlists', 'Wishlists'], ['support', 'Customer support'], ['website', 'Website'], ['admins', 'Admins', 1], ['database', 'Database', 1]];
 let turn = 0;
 async function render() {
   const mine = ++turn, [route, query] = location.hash.replace(/^#\/?/, '').split('?'), [name, id] = route.split('/').map(decodeURIComponent);

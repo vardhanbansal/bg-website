@@ -149,6 +149,27 @@ CREATE TABLE IF NOT EXISTS order_events (
   created INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX IF NOT EXISTS order_events_order ON order_events(order_id, created);
+-- Sales typed in by an admin. Website orders are not copied here: they count as online sales once collected.
+CREATE TABLE IF NOT EXISTS sales (
+  id TEXT NOT NULL PRIMARY KEY,
+  created INTEGER NOT NULL DEFAULT (unixepoch()),
+  channel TEXT NOT NULL CHECK (channel IN ('counter','online')),
+  total INTEGER NOT NULL,
+  admin_id TEXT REFERENCES admins(id) ON DELETE SET NULL,
+  cancelled INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS sales_created ON sales(created);
+CREATE TABLE IF NOT EXISTS sale_items (
+  id TEXT NOT NULL PRIMARY KEY,
+  sale_id TEXT NOT NULL REFERENCES sales(id),
+  sku TEXT NOT NULL REFERENCES variants(sku),
+  name TEXT NOT NULL,
+  size TEXT NOT NULL,
+  color TEXT NOT NULL,
+  qty INTEGER NOT NULL CHECK (qty > 0),
+  unit_price INTEGER NOT NULL,
+  UNIQUE (sale_id, sku)
+);
 CREATE TABLE IF NOT EXISTS support_tickets (
   id TEXT NOT NULL PRIMARY KEY,
   customer_id TEXT NOT NULL REFERENCES customers(id),
@@ -216,7 +237,7 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   until INTEGER NOT NULL
 );
 `;
-const VERSION = '4'; // raise this whenever SCHEMA changes
+const VERSION = '5'; // raise this whenever SCHEMA changes
 
 // Inside tx() every query joins the open transaction by itself.
 const current = new AsyncLocalStorage();
