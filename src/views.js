@@ -1,5 +1,5 @@
 import { html, raw, rupees, date } from './html.js';
-import { salePrice } from './shop.js';
+import { salePrice, isNamed } from './shop.js';
 
 export const SITE = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://bansalgarments.vercel.app').replace(/\/$/, '');
 const icon = d => raw(`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
@@ -86,11 +86,14 @@ const price = p => p.percent
 
 const heartBtn = (ctx, id) => ctx.show.wishlist && html`<button class="heart" data-wish="${id}" aria-pressed="${ctx.wished.has(id) ? 'true' : 'false'}" aria-label="Save to wishlist">${I.heart}</button>`;
 
+const sizeText = l => `Size ${l.size}${isNamed(l.color) ? `, ${l.color}` : ''}`;
+
 export const tile = ctx => p => html`<article class="tile">
   <a class="tile-img" href="/p/${p.id}" tabindex="-1" aria-hidden="true">${p.image ? html`<img src="${p.image}" alt="" loading="lazy">` : html`<span class="noimg">Photo coming soon</span>`}</a>
   ${heartBtn(ctx, p.id)}
-  ${p.stock > 0 ? html`<button class="add" data-quick="${p.id}" aria-label="Add ${p.name} to bag">Add to bag</button>` : html`<span class="add out">Sold out</span>`}
+  ${p.stock > 0 ? html`<button class="add" data-quick="${p.id}" aria-label="Add ${p.name}${isNamed(p.color) && `, ${p.color},`} to bag">Add to bag</button>` : html`<span class="add out">Sold out</span>`}
   <h3><a href="/p/${p.id}">${p.name}</a></h3>
+  ${isNamed(p.color) && html`<p class="muted">${p.color}</p>`}
   ${price(p)}
 </article>`;
 const grid = (ctx, list) => html`<div class="grid">${list.map(tile(ctx))}</div>`;
@@ -154,16 +157,21 @@ export const search = (ctx, { q, list }) => html`<section class="block page">
 
 const sizes = p => {
   const many = new Set(p.variants.map(v => v.color)).size > 1;
-  return html`<fieldset class="sizes"><legend>${many ? 'Size and colour' : 'Size'}</legend>${p.variants.map(v => html`<label><input type="radio" name="sku" value="${v.sku}" required ${!v.stock && raw('disabled')}><span>${v.size}${many && `, ${v.color}`}</span></label>`)}</fieldset>`;
+  return html`<fieldset class="sizes"><legend>${many ? 'Size and colour' : 'Size'}</legend>${p.variants.map(v => html`<label><input type="radio" name="sku" value="${v.sku}" data-size="${v.size}" required ${!v.stock && raw('disabled')}><span>${v.size}${many && `, ${v.color}`}</span></label>`)}</fieldset>`;
 };
+// The other colours of the item: links on its page, buttons in the "Add to bag" window.
+const colors = (p, inWindow) => (p.colors.length > 1 || isNamed(p.color)) && html`<div class="colors"><p>Colour: <b>${isNamed(p.color) ? p.color : 'As shown'}</b></p>${p.colors.length > 1 && html`<ul>${p.colors.map(c => {
+  const face = html`${c.image ? html`<img src="${c.image}" alt="">` : html`<span class="noimg"></span>`}<span class="face"><b>${c.color}</b>${rupees(salePrice(c))}${c.percent > 0 && html`<s>${rupees(c.price)}</s><i>${c.percent}% off</i>`}${c.stock <= 0 && html`<small>Sold out</small>`}</span>`, here = c.id === p.id && raw('aria-current="true"');
+  return html`<li>${inWindow ? html`<button type="button" data-quick="${c.id}" ${here}>${face}</button>` : html`<a href="/p/${c.id}" ${here}>${face}</a>`}</li>`;
+})}</ul>`}</div>`;
 export const quick = p => html`<button class="icon" data-close aria-label="Close">${I.close}</button>
-<form data-cart><h2 id="quickTitle">${p.name}</h2>${price(p)}${sizes(p)}<button class="btn dark wide">Add to bag</button></form>`;
+<form data-cart><h2 id="quickTitle">${p.name}</h2>${price(p)}${sizes(p)}${colors(p, true)}${p.stock > 0 ? html`<button class="btn dark wide">Add to bag</button>` : html`<p class="empty">Sold out in every size.</p>`}</form>`;
 
 export const product = (ctx, p, related) => html`<div class="pdp">
   <div class="shots">${p.images.length ? p.images.map((i, n) => html`<img src="${i.path}" alt="${n ? '' : p.name}">`) : html`<span class="noimg">Photo coming soon</span>`}</div>
   <div class="buy"><nav class="crumb"><a href="/">Home</a> / <a href="/c/${p.category_id}">${p.category}</a>${p.type_visible === 1 && html` / <a href="/c/${p.category_id}/${p.subcategory_id}">${p.type}</a>`}</nav>
     <h1>${p.name}</h1>${price(p)}
-    <form data-cart>${sizes(p)}
+    <form data-cart>${sizes(p)}${colors(p)}
       ${p.stock > 0 ? html`<button class="btn dark wide">Add to bag</button>` : html`<p class="empty">Sold out in every size.</p>`}
     </form>
     ${ctx.show.wishlist && html`<button class="btn wide" data-wish="${p.id}" data-text aria-pressed="${ctx.wished.has(p.id) ? 'true' : 'false'}">${ctx.wished.has(p.id) ? 'Saved to wishlist' : 'Save to wishlist'}</button>`}
@@ -184,10 +192,10 @@ const totals = c => html`<dl class="totals"><div><dt>Subtotal</dt><dd>${rupees(c
 
 export const cart = (ctx, c) => html`<section class="block page narrow"><h1>Shopping bag</h1>
   ${c.lines.length ? html`<div class="split"><ul class="lines">${c.lines.map(l => html`<li>${l.image ? html`<img src="${l.image}" alt="">` : html`<span class="noimg"></span>`}
-    <div><h2><a href="/p/${l.product_id}">${l.name}</a></h2><p class="muted">Size ${l.size}</p>
+    <div><h2><a href="/p/${l.product_id}">${l.name}</a></h2><p class="muted">${sizeText(l)}</p>
     ${!l.available && html`<p class="error">${l.stock > 0 && l.price ? `Only ${l.stock} left. Lower the quantity.` : 'Sold out. Remove it to continue.'}</p>`}
     <p class="line-tools"><label>Qty <select data-qty="${l.sku}">${Array.from({ length: Math.max(Math.min(l.stock, 10), l.qty) }, (_, i) => html`<option ${i + 1 === l.qty && raw('selected')}>${i + 1}</option>`)}</select></label>
-    ${ctx.show.wishlist && html`<button class="link" data-to-wishlist="${l.sku}" aria-label="Move ${l.name}, size ${l.size}, to wishlist">Move to wishlist</button>`}
+    ${ctx.show.wishlist && html`<button class="link" data-to-wishlist="${l.sku}" aria-label="Move ${l.name}, ${sizeText(l)}, to wishlist">Move to wishlist</button>`}
     <button class="link" data-remove="${l.sku}">Remove</button></p></div>
     <p class="price">${l.sale < l.price && html`<s>${rupees(l.price * l.qty)}</s> `}${rupees(l.sale * l.qty)}</p></li>`)}</ul>
   <aside>${totals(c)}${c.problem ? html`<p class="error">Fix the items marked in your bag to continue.</p>` : html`<a class="btn dark wide" href="/checkout">Check out</a>`}</aside></div>`
@@ -208,7 +216,7 @@ export const checkout = (ctx, c) => html`<section class="block page narrow"><h1>
     ${field('phone', 'Mobile number', { ...PHONE, value: ctx.user.phone })}
     <h2>Collect from our shop</h2><p>Bansal Garments, Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506<br>Open daily, 9 AM to 8 PM</p>
     <p>Pay at the shop when you collect. Items can be exchanged within 3 days of collecting them, but not refunded.</p><button class="btn dark wide">Place order, ${rupees(c.total)}</button><p class="error" role="alert"></p></form>
-  <aside><ul class="mini">${c.lines.map(l => html`<li>${l.qty} × ${l.name}, size ${l.size}<span>${rupees(l.price * l.qty)}</span></li>`)}</ul>${totals(c)}</aside></div></section>`;
+  <aside><ul class="mini">${c.lines.map(l => html`<li>${l.qty} × ${l.name}, ${sizeText(l).replace('Size', 'size')}<span>${rupees(l.price * l.qty)}</span></li>`)}</ul>${totals(c)}</aside></div></section>`;
 
 export const account = (ctx, { orders }) => html`<section class="block page narrow"><h1>My account</h1><div class="split">
   <div><h2>Orders</h2>${orders.length ? html`<ul class="rows">${orders.map(o => html`<li><a href="/orders/${o.id}"><b>${o.id}</b><span>${date(o.created)}</span><span>${o.status}</span><span>${rupees(o.total)}</span></a></li>`)}</ul>` : html`<p class="empty">You haven't ordered anything yet.</p>`}</div>
@@ -218,7 +226,7 @@ export const account = (ctx, { orders }) => html`<section class="block page narr
 export const order = (ctx, o, isNew) => html`<section class="block page narrow">
   <h1>${isNew ? 'Thank you, your order is placed' : `Order ${o.id}`}</h1><p class="muted">Order ${o.id}, placed ${date(o.created)}</p><div class="split">
   <div><h2>Status: ${o.status}</h2><ol class="track">${o.events.map(e => html`<li><b>${e.status}</b> ${date(e.created)}</li>`)}</ol>
-  <h2>Items</h2><ul class="lines">${o.items.map(i => html`<li>${i.image ? html`<img src="${i.image}" alt="">` : html`<span class="noimg"></span>`}<div><h3>${i.name}</h3><p class="muted">Size ${i.size}, quantity ${i.qty}</p></div><p class="price">${rupees(i.unit_price * i.qty)}</p></li>`)}</ul></div>
+  <h2>Items</h2><ul class="lines">${o.items.map(i => html`<li>${i.image ? html`<img src="${i.image}" alt="">` : html`<span class="noimg"></span>`}<div><h3>${i.name}</h3><p class="muted">${sizeText(i)}, quantity ${i.qty}</p></div><p class="price">${rupees(i.unit_price * i.qty)}</p></li>`)}</ul></div>
   <aside>${totals(o)}<p>${o.payment}</p>${o.street ? html`<h2>Delivery to</h2><p>${o.recipient}<br>${o.street}<br>${o.city}, ${o.state} ${o.zip}<br>${o.phone}</p>`
     : html`<h2>Collect from our shop</h2><p>We'll show “Ready to collect” here once your order is ready.</p><p>Main Bazaar, Farrukhnagar<br>Gurugram, Haryana 122506<br>Open daily, 9 AM to 8 PM</p><p><a class="link" href="${MAP}" target="_blank" rel="noopener">Get directions</a></p><h2>Collected by</h2><p>${o.recipient}<br>${o.phone}</p>`}</aside></div></section>`;
 

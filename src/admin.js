@@ -90,7 +90,16 @@ api.post('/notifications/read', async (_req, res) => { await run('UPDATE notific
 
 /* ---- products ---- */
 api.get('/products', async (_req, res) => res.json(await shop.adminProducts()));
-api.get('/products/:id', async (req, res) => res.json(found(await shop.getProduct(req.params.id, { live: false }))));
+const withColours = async p => ({ ...p, colors: await shop.coloursOf(p, { live: false }) });
+api.get('/products/:id', async (req, res) => res.json(await withColours(found(await shop.getProduct(req.params.id, { live: false })))));
+// Is this SKU and size in the shop already? The item form asks while a new item is typed in.
+api.get('/lookup', async (req, res) => {
+  const v = await get('SELECT v.product_id, v.size FROM variants v JOIN products p ON p.id = v.product_id WHERE UPPER(v.sku) = ? AND p.archived = 0', cleanSku(req.query.sku));
+  const p = v && await shop.getProduct(v.product_id, { live: false });
+  if (!p) return res.json({ item: null });
+  const same = v.size.toLowerCase() === String(req.query.size ?? '').trim().toLowerCase();
+  res.json(same ? { item: await withColours(p) } : { item: null, other: { name: p.name, size: v.size } });
+});
 const removeFile = async p => { if (p.startsWith('/uploads/') && !await get('SELECT 1 FROM product_images WHERE path = ?', p) && !await get('SELECT 1 FROM categories WHERE cover = ?', p)) await run('DELETE FROM uploads WHERE name = ?', p.slice(9)); };
 const okImage = p => {
   if (typeof p !== 'string' || !/^\/(uploads|images)\/[\w.-]+$/.test(p)) throw new HttpError(400, 'That photo could not be used.');
@@ -102,14 +111,16 @@ const cleanSku = v => {
   return s;
 };
 // For sizes saved without an SKU: BG-023-M, using the item's own number or the next free one.
-async function autoSku(productId, size, color) {
+// Another colour of an item gets that item's SKU with the colour added: BG-023-M-BLACK.
+async function autoSku(productId, size, color, like) {
   const taken = await all('SELECT sku, product_id FROM variants'), used = new Set(taken.map(t => t.sku.toUpperCase()));
   const number = t => Number(/^BG-(\d{1,6})-/.exec(t.sku)?.[1] ?? 0);
   const n = taken.filter(t => t.product_id === productId).map(number).find(Boolean) || Math.max(0, ...taken.map(number)) + 1;
   const part = s => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 14) || 'X';
   const base = `BG-${String(n).padStart(3, '0')}-${part(size)}`;
-  for (const s of [base, `${base}-${part(color)}`]) if (!used.has(s)) return s;
-  return `${base}-${newId().slice(0, 5).toUpperCase()}`;
+  const tries = like ? [`${like.toUpperCase().slice(0, 25)}-${part(color)}`] : [base, `${base}-${part(color)}`];
+  for (const s of tries) if (!used.has(s)) return s;
+  return `${tries[0].slice(0, 34)}-${newId().slice(0, 5).toUpperCase()}`;
 }
 async function saveProduct(id, b) {
   const name = text(b.name, 'Name'), price = paise(b.price, 'price'), desc = String(b.description ?? '').trim().slice(0, 3000);
@@ -128,9 +139,26 @@ async function saveProduct(id, b) {
   const isNew = !id;
   let oldImages = [];
   await tx(async () => {
+    const base = isNew && b.color_of ? await shop.getProduct(String(b.color_of), { live: false }) : null;
+    if (isNew && b.color_of && !base) throw new HttpError(409, 'The item you are adding a colour to was deleted. Close this form and start again.');
+    if (base) {
+      if (!rows.every(r => shop.isNamed(r.color))) throw new HttpError(400, 'Enter the colour, such as Black.');
+      if (!base.variants.some(v => shop.isNamed(v.color))) { // customers need a name for the first colour too
+        const first = text(b.base_color, 'The colour of the item already in the shop', 40);
+        if (!shop.isNamed(first)) throw new HttpError(400, 'Enter the colour of the item already in the shop, such as Blue.');
+        await run('UPDATE variants SET color = ? WHERE product_id = ?', first, base.id);
+      }
+    }
+    const style = base ? shop.styleOf(base) : isNew ? null : shop.styleOf(await get('SELECT id, style_id FROM products WHERE id = ?', id));
+    const others = style ? await all('SELECT v.sku, v.size, v.color, p.archived FROM variants v JOIN products p ON p.id = v.product_id WHERE COALESCE(p.style_id, p.id) = ? AND p.id <> ? ORDER BY LENGTH(v.sku)', style, id ?? '') : [];
+    const lower = s => s.toLowerCase();
+    // "m" becomes "M", as in the other colours.
+    for (const r of rows) if (!r.was) r.size = others.find(o => lower(o.size) === lower(r.size))?.size ?? r.size;
+    const twin = rows.find(r => others.some(o => !o.archived && lower(o.color) === lower(r.color)));
+    if (twin) throw new HttpError(409, `This item is already in the shop in ${twin.color}. Edit that one instead, or enter a different colour.`);
     if (isNew) {
       id = newId('p_');
-      await run('INSERT INTO products (id, category_id, subcategory_id, name, description, price, visible) VALUES (?, ?, ?, ?, ?, ?, ?)', id, b.category_id, type, name, desc, price, flag(b.visible));
+      await run('INSERT INTO products (id, category_id, subcategory_id, name, description, price, visible, style_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, b.category_id, type, name, desc, price, flag(b.visible), style);
     } else await run('UPDATE products SET category_id = ?, subcategory_id = ?, name = ?, description = ?, price = ?, visible = ? WHERE id = ?', b.category_id, type, name, desc, price, flag(b.visible), id);
 
     oldImages = (await all('SELECT path FROM product_images WHERE product_id = ?', id)).map(i => i.path);
@@ -144,6 +172,8 @@ async function saveProduct(id, b) {
       await run('DELETE FROM variants WHERE sku = ?', o.sku);
     }
     for (const r of rows) if (r.sku && r.sku !== r.was?.toUpperCase()) {
+      // The same SKU and size in another colour is fine: it gets the colour added when it is saved.
+      if (!r.was && others.some(o => o.sku.toUpperCase() === r.sku && lower(o.size) === lower(r.size))) { r.like = r.sku; r.sku = ''; continue; }
       const other = await get('SELECT p.name, p.archived FROM variants v JOIN products p ON p.id = v.product_id WHERE UPPER(v.sku) = ?', r.sku);
       if (other) throw new HttpError(409, `SKU ${r.sku} is already used by ${other.name}${other.archived ? ' (deleted, but in past orders)' : ''}.`);
     }
@@ -162,7 +192,7 @@ async function saveProduct(id, b) {
         const v = b.variants[i], cur = (await get('SELECT stock FROM inventory WHERE sku = ?', sku)).stock;
         await setChecked(sku, r.stock === Number(v.stock_was) ? cur : r.stock, r.low, v.stock_was);
       } else {
-        const sku = r.sku || await autoSku(id, r.size, r.color);
+        const sku = r.sku || await autoSku(id, r.size, r.color, r.like || others.find(o => lower(o.size) === lower(r.size))?.sku);
         await run('INSERT INTO variants (sku, product_id, size, color, position) VALUES (?, ?, ?, ?, ?)', sku, id, r.size, r.color, i);
         await run('INSERT INTO inventory (sku, stock, low_stock_at) VALUES (?, ?, ?)', sku, r.stock, r.low);
       }

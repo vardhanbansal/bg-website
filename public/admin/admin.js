@@ -73,7 +73,7 @@ const pages = {
       ${d.sample && html`<div class="note"><span><b>Prices and stock are samples.</b> Set the real ones under Items and Inventory. On the live website, orders stay closed until you press the button.</span><button class="btn" data-do="sampleOk">I have set them</button></div>`}
       ${!d.mailReady && html`<div class="note"><span><b>Email is not set up.</b> Verification codes only show in the server window until the SMTP settings are filled in.</span></div>`}
       <div class="stats"><a href="#/orders"><b>${d.open}</b>Open orders</a><a href="#/orders"><b>${rs(d.sales)}</b>Ordered in the last 30 days</a><a href="#/support"><b>${d.tickets}</b>Questions to answer</a><a href="#/customers"><b>${d.customers}</b>Verified customers</a></div>
-      <h2>Low stock</h2>${table(['Item', 'Size', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}
+      <h2>Low stock</h2>${table(['Item', 'Size', 'Colour', '#Stock', '#Alert at'], d.low.map(l => html`<tr class="low"><td>${l.name}</td><td>${l.size}</td><td>${l.color}</td><td class="num bad">${l.stock}</td><td class="num">${l.low_stock_at}</td></tr>`), 'Every size is above its alert level.')}
       ${d.low.length > 0 && html`<p><a href="#/inventory?low">Update low stock</a></p>`}
       <h2>Latest orders</h2>${table(['Order', 'Placed', 'Customer', 'Status', '#Total'], d.recent.map(o => html`<tr><td><a href="#/orders/${o.id}">${o.id}</a></td><td>${when(o.created)}</td><td>${o.recipient}</td><td>${status(o.status)}</td><td class="num">${rs(o.total)}</td></tr>`), 'No orders yet.')}`;
   },
@@ -88,13 +88,14 @@ const pages = {
     const [list, cats, types] = await Promise.all([load('/products'), load('/categories'), load('/types')]);
     handlers.add = () => itemForm(null, cats, types);
     handlers.edit = async id => itemForm(await load('/products/' + id), cats, types);
+    handlers.addColor = async id => itemForm(null, cats, types, await load('/products/' + id));
     handlers.del = async id => {
       if (!confirm(`Delete "${list.find(p => p.id === id).name}"? It will disappear from the website.`)) return;
       await api('DELETE', '/products/' + id); toast('Item deleted'); render();
     };
     return html`${head('Items', html`${findBox}<button class="btn dark" data-do="add">Add item</button>`)}
-      ${table(['Photo', 'Name', 'SKU', 'Category', 'Type', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td class="skus">${p.skus.map(s => html`<span>${s}</span>`)}</td><td>${p.category}</td><td>${p.type}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
-      <td><input type="checkbox" data-toggle="/products/${p.id}" aria-label="Show ${p.name} on website" ${on(p.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${p.id}">Edit</button> &nbsp; <button class="link red" data-do="del" data-id="${p.id}">Delete</button></td></tr>`), 'No items yet. Add your first one.')}`;
+      ${table(['Photo', 'Name', 'Colour', 'SKU', 'Category', 'Type', '#Price', '#Discount', '#Stock', 'On website', ''], list.map(p => html`<tr><td>${p.image ? html`<img class="thumb" src="${p.image}" alt="">` : 'None'}</td><td>${p.name}</td><td>${p.color}</td><td class="skus">${p.skus.map(s => html`<span>${s}</span>`)}</td><td>${p.category}</td><td>${p.type}</td><td class="num">${rs(p.price)}</td><td class="num">${p.percent ? p.percent + '%' : ''}</td><td class="num ${on(!p.stock, 'bad')}">${p.stock}</td>
+      <td><input type="checkbox" data-toggle="/products/${p.id}" aria-label="Show ${p.name} on website" ${on(p.visible, 'checked')}></td><td class="nowrap"><button class="link" data-do="edit" data-id="${p.id}">Edit</button> &nbsp; <button class="link" data-do="addColor" data-id="${p.id}">Add colour</button> &nbsp; <button class="link red" data-do="del" data-id="${p.id}">Delete</button></td></tr>`), 'No items yet. Add your first one.')}`;
   },
 
   async inventory(_id, query) {
@@ -137,7 +138,7 @@ const pages = {
     const form = d => {
       openForm(html`<h1>${d ? 'Edit discount' : 'Add discount'}</h1>${f('name', 'Name (only you see this)', d?.name)}${f('percent', 'Percent off', d?.percent, { type: 'number', min: 1, max: 90 })}
         ${pick('scope', 'Applies to', d?.scope || 'all', [['all', 'Everything'], ['category', 'One category'], ['product', 'One item']])}
-        <div data-for="category">${pick('category_id', 'Category', d?.category_id, cats.map(c => [c.id, c.name]))}</div><div data-for="product">${pick('product_id', 'Item', d?.product_id, items.map(p => [p.id, p.name]))}</div>
+        <div data-for="category">${pick('category_id', 'Category', d?.category_id, cats.map(c => [c.id, c.name]))}</div><div data-for="product">${pick('product_id', 'Item', d?.product_id, items.map(p => [p.id, p.color && p.color !== 'As shown' ? `${p.name}, ${p.color}` : p.name]))}</div>
         <div class="two">${f('starts', 'Starts (empty means now)', local(d?.starts), { type: 'datetime-local', optional: true })}${f('ends', 'Ends (empty means never)', local(d?.ends), { type: 'datetime-local', optional: true })}</div>${check('active', 'Switched on', d ? d.active : true)}${acts('Save discount')}`,
       v => { for (const k of ['starts', 'ends']) v[k] = v[k] ? Math.floor(new Date(v[k]) / 1000) : null; return api(d ? 'PUT' : 'POST', '/discounts' + (d ? '/' + d.id : ''), v); });
       const sync = () => dlg.querySelectorAll('[data-for]').forEach(x => x.hidden = x.dataset.for !== $('[name=scope]', dlg).value);
@@ -230,21 +231,67 @@ const pages = {
 };
 
 /* ---- item form ---- */
-function itemForm(p, cats, types) {
-  let images = p ? p.images.map(i => i.path) : [];
-  const row = v => html`<div class="vrow" data-sku="${v?.sku}" data-was="${v?.stock}"><input name="v_sku" value="${v?.sku}" maxlength="40" aria-label="SKU" placeholder="Automatic"><input name="v_size" value="${v?.size}" required aria-label="Size" placeholder="M"><input name="v_color" value="${v?.color ?? 'As shown'}" required aria-label="Colour"><input name="v_stock" type="number" min="0" value="${v?.stock ?? 0}" required aria-label="Stock"><input name="v_low" type="number" min="0" value="${v?.low_stock_at ?? 3}" required aria-label="Alert at"><button type="button" class="link red" data-row aria-label="Remove size">Remove</button></div>`;
-  openForm(html`<h1>${p ? 'Edit item' : 'Add item'}</h1>${f('name', 'Name', p?.name)}<div class="two">${pick('category_id', 'Category', p?.category_id, cats.map(c => [c.id, c.name]))}${f('price', 'Price (₹)', p ? p.price / 100 : '', { type: 'number', min: 1, step: '0.01' })}</div>
+// base: the item that the new one is another colour of.
+function itemForm(p, cats, types, base) {
+  let images = p ? p.images.map(i => i.path) : [], link = null, typeId = p?.subcategory_id, looking, turn = 0;
+  const named = c => c && c.toLowerCase() !== 'as shown';
+  // Older items can hold several colours in one. They keep a colour for each size.
+  const mixed = p && new Set(p.variants.map(v => v.color)).size > 1;
+  const row = v => html`<div class="vrow" data-sku="${v?.sku}" data-was="${v?.sku && v.stock}"><input name="v_sku" value="${v?.sku}" maxlength="40" aria-label="SKU" placeholder="Automatic"><input name="v_size" value="${v?.size}" required aria-label="Size" placeholder="M">${mixed && html`<input name="v_color" value="${v?.color ?? 'As shown'}" required aria-label="Colour">`}<input name="v_stock" type="number" min="0" value="${v ? v.stock : 0}" required aria-label="Stock"><input name="v_low" type="number" min="0" value="${v?.low_stock_at ?? 3}" required aria-label="Alert at"><button type="button" class="link red" data-row aria-label="Remove size">Remove</button></div>`;
+  const rows = p ? p.variants : base ? base.variants.filter((v, i, a) => a.findIndex(x => x.size === v.size) === i).map(v => ({ size: v.size, low_stock_at: v.low_stock_at })) : [null];
+  const others = p ? p.colors.filter(c => c.id !== p.id) : [];
+  const sizes = html`<h2>Colour, sizes, SKU and stock</h2><p class="muted">${p || base ? 'Each size has its own SKU and its own line in Inventory. Leave SKU empty to get one automatically.' : 'If the item may already be in the shop, enter its SKU and size first. Its details fill in, and what you add becomes another colour of it. Leave SKU empty to get one automatically.'}</p>
+    ${!mixed && f('color', 'Colour', p ? p.variants[0]?.color : 'As shown')}${others.length > 0 && html`<p class="muted">Also in the shop in ${others.map(c => c.color).join(', ')}. Edit those from the Items list.</p>`}
+    <div id="rows" class="${on(!mixed, 'plain')}"><div class="vrow vhead"><span>SKU</span><span>Size</span>${mixed && html`<span>Colour</span>`}<span>Stock</span><span>Alert at</span><span></span></div>${rows.map(row)}</div><div id="link" role="status"></div><div><button type="button" class="link" id="addRow">Add another size</button></div>`;
+  openForm(html`<h1>${p ? 'Edit item' : base ? `Add a colour of ${base.name}` : 'Add item'}</h1>${!p && sizes}${!p && html`<h2>Details</h2>`}${f('name', 'Name', p?.name)}<div class="two">${pick('category_id', 'Category', p?.category_id, cats.map(c => [c.id, c.name]))}${f('price', 'Price (₹)', p ? p.price / 100 : '', { type: 'number', min: 1, step: '0.01' })}</div>
     <label class="f">Type, for the drop-down menu<select name="subcategory_id"></select></label>
     <label class="f">Description<textarea name="description" rows="3">${p?.description}</textarea></label>
-    <h2>Photos</h2><div class="photos" id="photos"></div><label class="f">Add photos (the first one is the main photo)<input type="file" accept="image/*" multiple id="files"></label>
-    <h2>Sizes, SKU and stock</h2><p class="muted">Each size has its own SKU and its own line in Inventory. Type your own code, or leave SKU empty to get one automatically.</p><div id="rows"><div class="vrow vhead"><span>SKU</span><span>Size</span><span>Colour</span><span>Stock</span><span>Alert at</span><span></span></div>${(p ? p.variants : [null]).map(row)}</div><div><button type="button" class="link" id="addRow">Add another size</button></div>
+    <h2>Photos</h2>${!p && html`<p class="muted">Use photos of this colour.</p>`}<div class="photos" id="photos"></div><label class="f">Add photos (the first one is the main photo)<input type="file" accept="image/*" multiple id="files"></label>
+    ${p && sizes}
     ${check('visible', 'Show on website', p ? p.visible : true)}${acts('Save item')}`,
-  (d, form) => api(p ? 'PUT' : 'POST', '/products' + (p ? '/' + p.id : ''), {
-    name: d.name, category_id: d.category_id, subcategory_id: d.subcategory_id, price: d.price, description: d.description, visible: d.visible, images,
-    variants: [...form.querySelectorAll('.vrow:not(.vhead)')].map(r => ({ sku_was: r.dataset.sku || null, sku: $('[name=v_sku]', r).value, stock_was: r.dataset.was || null, size: $('[name=v_size]', r).value, color: $('[name=v_color]', r).value, stock: $('[name=v_stock]', r).value, low_stock_at: $('[name=v_low]', r).value })),
-  }));
-  const cat = $('[name=category_id]', dlg), listTypes = () => $('[name=subcategory_id]', dlg).innerHTML = str(html`<option value="">No type</option>${types.filter(t => t.category_id === cat.value).map(t => html`<option value="${t.id}" ${on(t.id === p?.subcategory_id, 'selected')}>${t.name}</option>`)}`);
+  async (d, form) => {
+    const before = link?.id;
+    await looking;
+    if (link?.id !== before) throw new Error('This item is already in the shop. Check the details that were filled in, then save again.');
+    return api(p ? 'PUT' : 'POST', '/products' + (p ? '/' + p.id : ''), {
+      name: d.name, category_id: d.category_id, subcategory_id: d.subcategory_id, price: d.price, description: d.description, visible: d.visible, images, color_of: link?.id, base_color: d.base_color,
+      variants: [...form.querySelectorAll('.vrow:not(.vhead)')].map(r => ({ sku_was: r.dataset.sku || null, sku: $('[name=v_sku]', r).value, stock_was: r.dataset.was || null, size: $('[name=v_size]', r).value, color: mixed ? $('[name=v_color]', r).value : d.color, stock: $('[name=v_stock]', r).value, low_stock_at: $('[name=v_low]', r).value })),
+    });
+  });
+  const cat = $('[name=category_id]', dlg), listTypes = () => $('[name=subcategory_id]', dlg).innerHTML = str(html`<option value="">No type</option>${types.filter(t => t.category_id === cat.value).map(t => html`<option value="${t.id}" ${on(t.id === typeId, 'selected')}>${t.name}</option>`)}`);
   cat.onchange = listTypes; listTypes();
+  const note = (...text) => { $('#link').innerHTML = text.length ? str(html`<div class="note">${text}</div>`) : ''; };
+  // Make the new item another colour of x, and copy what has not been typed in yet.
+  function linkTo(x) {
+    link = x;
+    const field = n => $(`[name=${n}]`, dlg);
+    if (!named(field('color').value)) field('color').value = '';
+    for (const [n, v] of [['name', x.name], ['price', x.price / 100], ['description', x.description]]) if (!field(n).value.trim()) field(n).value = v;
+    cat.value = x.category_id; typeId = x.subcategory_id; listTypes();
+    const have = x.colors.filter(c => named(c.color)).map(c => c.color).join(', ');
+    note(html`<span><b>${x.name} is already in the shop${have && `, in ${have}`}.</b> This will be added as another colour of it. Enter the new colour above.</span>`, !x.variants.some(v => named(v.color)) && f('base_color', 'Colour of the one already in the shop'));
+  }
+  async function look() {
+    const mine = ++turn;
+    let hit = null, other = null, asked = false;
+    for (const r of dlg.querySelectorAll('.vrow:not(.vhead)')) {
+      const sku = $('[name=v_sku]', r).value.trim(), size = $('[name=v_size]', r).value.trim();
+      if (!sku || !size) continue;
+      const d = await load(`/lookup?sku=${encodeURIComponent(sku)}&size=${encodeURIComponent(size)}`);
+      if (mine !== turn || !dlg.open) return;
+      asked = true; hit ??= d.item; other ??= d.other && { sku, ...d.other };
+    }
+    if (hit) { if (hit.id !== link?.id) linkTo(hit); return; }
+    link = null;
+    const color = $('[name=color]', dlg);
+    if (!color.value.trim()) color.value = 'As shown';
+    if (other) note(html`<span>SKU ${other.sku} is ${other.name} in size ${other.size}. Enter that size to add another colour of it, or use a different SKU.</span>`);
+    else if (asked) note(html`<span>This SKU is not in the shop yet, so this will be a new item.</span>`);
+    else note();
+  }
+  const lookAgain = () => { if (!p && !base) looking = look().catch(x => note(html`<span class="bad">${x.message}</span>`)); };
+  if (base) linkTo(base);
+  $('#rows').onchange = e => { if (['v_sku', 'v_size'].includes(e.target.name)) lookAgain(); };
   const draw = () => $('#photos').innerHTML = str(images.map((s, i) => html`<div><img src="${s}" alt="">${i > 0 && html`<button type="button" class="link" data-main="${i}">Make main</button> `}<button type="button" class="link red" data-drop="${i}">Remove</button></div>`));
   draw();
   $('#files').onchange = async e => {
@@ -256,7 +303,7 @@ function itemForm(p, cats, types) {
   dlg.firstChild.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'addRow') $('#rows').insertAdjacentHTML('beforeend', str(row()));
-    if ('row' in b.dataset) b.closest('.vrow').remove();
+    if ('row' in b.dataset) { b.closest('.vrow').remove(); lookAgain(); }
     if (b.dataset.drop) { images.splice(b.dataset.drop, 1); draw(); }
     if (b.dataset.main) { images.unshift(...images.splice(b.dataset.main, 1)); draw(); }
   };

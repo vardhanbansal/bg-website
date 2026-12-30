@@ -16,6 +16,7 @@ export const shown = o => o && { ...o, status: statusName(o), ...(o.events && { 
 // Best running discount for each product, worked out in SQL so every page agrees.
 const SELECT = `SELECT p.*, c.name AS category, t.name AS type, t.visible AS type_visible,
   (SELECT path FROM product_images i WHERE i.product_id = p.id ORDER BY position, i.rowid LIMIT 1) AS image,
+  (SELECT REPLACE(GROUP_CONCAT(DISTINCT v.color), ',', ', ') FROM variants v WHERE v.product_id = p.id) AS color,
   (SELECT COALESCE(SUM(stock), 0) FROM variants v JOIN inventory n USING (sku) WHERE v.product_id = p.id) AS stock,
   COALESCE((SELECT MAX(percent) FROM discounts d WHERE d.active = 1
     AND (d.starts IS NULL OR d.starts <= unixepoch()) AND (d.ends IS NULL OR d.ends > unixepoch())
@@ -23,6 +24,13 @@ const SELECT = `SELECT p.*, c.name AS category, t.name AS type, t.visible AS typ
       OR (d.scope = 'product' AND d.product_id = p.id))), 0) AS percent
   FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN subcategories t ON t.id = p.subcategory_id`;
 const LIVE = 'p.archived = 0 AND p.visible = 1 AND c.visible = 1';
+
+// Each colour of an item is a product of its own, with its own photos, price and stock. They share a style.
+export const styleOf = p => p.style_id || p.id;
+export const coloursOf = async (p, { live = true } = {}) => (await all(`${SELECT} WHERE COALESCE(p.style_id, p.id) = ? AND ${live ? LIVE : 'p.archived = 0'} ORDER BY p.created, p.rowid`, styleOf(p)))
+  .map(c => ({ id: c.id, color: c.color, image: c.image, stock: c.stock, price: c.price, percent: c.percent }));
+// "As shown" is the default for items whose colour nobody typed in, so visitors don't see it.
+export const isNamed = color => Boolean(color) && color.trim().toLowerCase() !== 'as shown';
 
 export const salePrice = p => p.price - Math.round(p.price * p.percent / 100);
 
@@ -76,7 +84,7 @@ export async function setStock(sku, stock, lowAt) {
   if (stock === before.stock && lowAt === before.low_stock_at) return;
   await run('UPDATE inventory SET stock = ?, low_stock_at = ?, updated = unixepoch() WHERE sku = ?', stock, lowAt, sku);
   if (stock <= lowAt && before.stock > before.low_stock_at) {
-    await notify('low_stock', `Low stock: ${before.name}, size ${before.size} (${stock} left)`, '#/inventory?low');
+    await notify('low_stock', `Low stock: ${before.name}, size ${before.size}${isNamed(before.color) ? `, ${before.color}` : ''} (${stock} left)`, '#/inventory?low');
   }
 }
 

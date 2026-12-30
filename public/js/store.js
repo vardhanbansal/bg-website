@@ -24,6 +24,14 @@ if (later) { sessionStorage.removeItem('toast'); toast(later); }
 // Remember the last shop page, so saving account details can return to it.
 if (!/^\/(login|account)\b/.test(location.pathname)) sessionStorage.setItem('lastPage', location.pathname + location.search);
 
+// Changing colour keeps the size that was chosen, if the other colour has it.
+const chosenSize = root => root.querySelector('[name=sku]:checked')?.dataset.size;
+const chooseSize = (root, size) => { const r = [...root.querySelectorAll('[name=sku]:enabled')].find(i => i.dataset.size === size); if (r) r.checked = true; };
+const keptSize = sessionStorage.getItem('size');
+sessionStorage.removeItem('size');
+if (keptSize && $('.buy')) chooseSize($('.buy'), keptSize);
+document.querySelectorAll('.buy .colors a').forEach(a => a.addEventListener('click', () => { const s = chosenSize($('.buy')); if (s) sessionStorage.setItem('size', s); }));
+
 const setBag = n => { bag.textContent = n; bag.hidden = !n; };
 
 document.addEventListener('click', async e => {
@@ -43,8 +51,10 @@ document.addEventListener('click', async e => {
     } else if (t.dataset.quick) {
       const r = await fetch('/api/quick/' + t.dataset.quick);
       if (!r.ok) throw new Error('This item is no longer available.');
-      quick.innerHTML = await r.text();
-      quick.showModal();
+      const markup = await r.text(), size = quick.open && chosenSize(quick);
+      quick.innerHTML = markup;
+      if (size) chooseSize(quick, size);
+      if (quick.open) quick.querySelector('.colors [aria-current]')?.focus(); else quick.showModal();
     } else if (t.dataset.remove) { await api('DELETE', '/api/cart', { sku: t.dataset.remove }); location.reload(); }
     else if (t.dataset.toWishlist) {
       await api('POST', '/api/cart/to-wishlist', { sku: t.dataset.toWishlist });

@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS products (
   description TEXT NOT NULL DEFAULT '',
   price INTEGER NOT NULL CHECK (price > 0),
   visible INTEGER NOT NULL DEFAULT 1 CHECK (visible IN (0,1)),
-  archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
+  archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1)),
+  style_id TEXT -- shared by the colours of one item: the id of the first colour. Empty means it has no other colours.
 );
 CREATE INDEX IF NOT EXISTS products_category ON products(category_id, created);
 CREATE TABLE IF NOT EXISTS product_images (
@@ -215,7 +216,7 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   until INTEGER NOT NULL
 );
 `;
-const VERSION = '3'; // raise this whenever SCHEMA changes
+const VERSION = '4'; // raise this whenever SCHEMA changes
 
 // Inside tx() every query joins the open transaction by itself.
 const current = new AsyncLocalStorage();
@@ -274,7 +275,9 @@ export const init = () => ready ??= (async () => {
   const v = await setting('schema_version').catch(() => '');
   if (v === VERSION) return;
   await client.executeMultiple(SCHEMA);
-  if (!(await all("SELECT name FROM pragma_table_info('products')")).some(c => c.name === 'subcategory_id')) {
+  const columns = (await all("SELECT name FROM pragma_table_info('products')")).map(c => c.name);
+  if (!columns.includes('style_id')) await run('ALTER TABLE products ADD COLUMN style_id TEXT');
+  if (!columns.includes('subcategory_id')) {
     await run('ALTER TABLE products ADD COLUMN subcategory_id TEXT REFERENCES subcategories(id) ON DELETE SET NULL');
   }
   await seed({ get, run, tx, newId });

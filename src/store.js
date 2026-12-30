@@ -81,12 +81,14 @@ store.get('/p/:id', async (req, res) => {
   const p = await shop.getProduct(req.params.id);
   if (!p) throw new HttpError(404, 'This item is no longer available.');
   const ctx = await context(req, p.category_id);
+  p.colors = await shop.coloursOf(p);
+  const name = shop.isNamed(p.color) ? `${p.name}, ${p.color}` : p.name;
   await page(req, res, ctx, {
-    title: `${p.name} | Bansal Garments`, description: `${p.description} Available at Bansal Garments, Farrukhnagar.`.trim(),
-    body: V.product(ctx, p, (await shop.listProducts({ category: p.category_id, max: 5 })).filter(x => x.id !== p.id).slice(0, 4)),
+    title: `${name} | Bansal Garments`, description: `${p.description} Available at Bansal Garments, Farrukhnagar.`.trim(),
+    body: V.product(ctx, p, (await shop.listProducts({ category: p.category_id, max: 20 })).filter(x => shop.styleOf(x) !== shop.styleOf(p)).slice(0, 4)),
     image: p.images[0]?.path,
     jsonld: [crumbs([p.category, `/c/${p.category_id}`], ...(p.type_visible === 1 ? [[p.type, `/c/${p.category_id}/${p.subcategory_id}`]] : []), [p.name, `/p/${p.id}`]), {
-      '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description, image: p.images.map(i => V.SITE + i.path),
+      '@context': 'https://schema.org', '@type': 'Product', name, ...(shop.isNamed(p.color) && { color: p.color }), description: p.description, image: p.images.map(i => V.SITE + i.path),
       offers: { '@type': 'Offer', priceCurrency: 'INR', price: (shop.salePrice(p) / 100).toFixed(2), availability: `https://schema.org/${p.stock > 0 ? 'InStock' : 'OutOfStock'}`, url: `${V.SITE}/p/${p.id}`, availableDeliveryMethod: 'https://schema.org/OnSitePickup', seller: { '@id': V.SITE + '/#shop' } },
     }],
   });
@@ -168,6 +170,7 @@ store.get('/uploads/:name', async (req, res) => {
 store.get('/api/quick/:id', async (req, res) => {
   const p = await shop.getProduct(req.params.id);
   if (!p) throw new HttpError(404, 'This item is no longer available.');
+  p.colors = await shop.coloursOf(p);
   res.send(String(V.quick(p)));
 });
 store.post('/api/login/code', async (req, res) => {
